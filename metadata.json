@@ -1,0 +1,6 @@
+{
+  "name": "WE10X — AI & Career Digital Bookstore",
+  "description": "Digital e-book store for practical AI & career growth PDF guides with verified checkout, customer library, reviews, and admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

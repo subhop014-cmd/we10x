@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 44" fill="none" role="img" aria-label="WE10X Logo">
+  <rect x="2" y="4" width="36" height="36" rx="9" fill="#0B1B3A"/>
+  <path d="M10 15L14.5 29L20 18L25.5 29L30 15" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="11" r="4" fill="#FF6B2C"/>
+  <text x="48" y="29" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="23" font-weight="800" letter-spacing="-0.8" fill="#0B1B3A">WE</text>
+  <text x="87" y="29" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="23" font-weight="800" letter-spacing="-0.8" fill="#1D63FF">10</text>
+  <text x="115" y="29" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="23" font-weight="800" letter-spacing="-0.8" fill="#FF6B2C">X</text>
+</svg>
