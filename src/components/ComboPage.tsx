@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ArrowLeft, ArrowRight, Check, Download, FileText, ShieldCheck } from 'lucide-react';
+import { trackMetaEvent } from '../lib/metaPixel.ts';
 import type { Book, PurchasedBook, SiteSettings } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
 
@@ -31,6 +32,18 @@ export function ComboPage({
     () => books.filter((b) => !b.is_combo).slice(0, 5),
     [books]
   );
+
+  useEffect(() => {
+    if (!comboBook) return;
+    trackMetaEvent({
+      eventName: 'ViewContent',
+      value: comboBook.discounted_price,
+      currency: 'INR',
+      contentIds: [String(comboBook.id)],
+      contentName: comboBook.title,
+      numItems: 1,
+    });
+  }, [comboBook?.id]);
 
   if (loadingBooks) {
     return (

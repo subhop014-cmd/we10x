@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { trackMetaEvent } from '../lib/metaPixel.ts';
 import type { CodeSnippet, PublicIntegrations, SnippetScope } from '../types.ts';
 
 declare global {
@@ -15,6 +16,7 @@ interface StorefrontIntegrationsProps {
 }
 
 const GOOGLE_ATTR = 'data-we10x-google-kit';
+const META_ATTR = 'data-we10x-meta-pixel';
 const SNIPPET_ATTR = 'data-we10x-snippet-node';
 
 function isSafeUrl(val: string): boolean {
@@ -64,7 +66,6 @@ function mountHtmlSnippet(snippet: CodeSnippet): void {
         mountNodeAtLocation(script, snippet.location);
       } else {
         const clone = document.importNode(el, true) as Element;
-        // Strip unsafe javascript: URLs from top-level and descendant attributes
         const allEls = [clone, ...Array.from(clone.querySelectorAll('*'))];
         for (const item of allEls) {
           for (const attr of Array.from(item.attributes)) {
@@ -87,6 +88,7 @@ export function StorefrontIntegrations({
   currentPath,
 }: StorefrontIntegrationsProps) {
   const googleKit = integrations?.googleKit;
+  const metaPixel = integrations?.metaPixel;
   const snippets = integrations?.snippets || [];
 
   // 1. Mount / update Google Site Kit tags (GA4, GTM, Search Console, Google Ads, AdSense)
@@ -97,7 +99,6 @@ export function StorefrontIntegrations({
       return;
     }
 
-    // Google Search Console verification meta tag
     if (googleKit.searchConsoleVerification) {
       const meta = document.createElement('meta');
       meta.name = 'google-site-verification';
@@ -106,7 +107,6 @@ export function StorefrontIntegrations({
       document.head.appendChild(meta);
     }
 
-    // Google Analytics 4 & Google Ads (gtag.js)
     const primaryGtagId = googleKit.ga4MeasurementId || googleKit.googleAdsId;
     if (primaryGtagId) {
       const gtagSrc = document.createElement('script');
@@ -129,7 +129,6 @@ export function StorefrontIntegrations({
       }
     }
 
-    // Google Tag Manager (GTM)
     if (googleKit.gtmContainerId) {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
@@ -140,7 +139,6 @@ export function StorefrontIntegrations({
       document.head.appendChild(gtmScript);
     }
 
-    // Google AdSense
     if (googleKit.adsensePublisherId) {
       const adsScript = document.createElement('script');
       adsScript.async = true;
@@ -164,18 +162,77 @@ export function StorefrontIntegrations({
     googleKit?.adsensePublisherId,
   ]);
 
-  // 2. Track SPA route page views in GA4 whenever the user navigates storefront pages
+  // 2. Mount / initialize Meta Pixel (fbevents.js + fbq init) on storefront routes
   useEffect(() => {
-    if (!googleKit?.enabled || !googleKit.ga4MeasurementId || typeof window.gtag !== 'function') {
+    document.querySelectorAll(`[${META_ATTR}]`).forEach((el) => el.remove());
+
+    if (!metaPixel?.enabled || !/^\d{5,30}$/.test(metaPixel.pixelId || '')) {
       return;
     }
-    window.gtag('event', 'page_view', {
-      page_path: currentPath,
-      page_title: document.title,
-    });
-  }, [googleKit?.enabled, googleKit?.ga4MeasurementId, currentPath]);
 
-  // 3. Mount active Custom Code Snippets scoped to the current storefront route
+    if (!window.fbq) {
+      const fbqFn = function (...args: unknown[]) {
+        if (fbqFn.callMethod) {
+          fbqFn.callMethod(...args);
+        } else {
+          fbqFn.queue!.push(args);
+        }
+      } as NonNullable<Window['fbq']>;
+      fbqFn.push = fbqFn;
+      fbqFn.loaded = true;
+      fbqFn.version = '2.0';
+      fbqFn.queue = [];
+      window.fbq = fbqFn;
+      if (!window._fbq) {
+        window._fbq = fbqFn;
+      }
+
+      const fbevents = document.createElement('script');
+      fbevents.async = true;
+      fbevents.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      fbevents.setAttribute(META_ATTR, 'fbevents-lib');
+      document.head.appendChild(fbevents);
+    }
+
+    window.fbq('init', metaPixel.pixelId);
+
+    const noscript = document.createElement('noscript');
+    noscript.setAttribute(META_ATTR, 'noscript-pixel');
+    const img = document.createElement('img');
+    img.height = 1;
+    img.width = 1;
+    img.style.display = 'none';
+    img.alt = '';
+    img.src = `https://www.facebook.com/tr?id=${encodeURIComponent(metaPixel.pixelId)}&ev=PageView&noscript=1`;
+    noscript.appendChild(img);
+    document.body.appendChild(noscript);
+
+    return () => {
+      document.querySelectorAll(`[${META_ATTR}]`).forEach((el) => el.remove());
+    };
+  }, [metaPixel?.enabled, metaPixel?.pixelId]);
+
+  // 3. Track SPA route page views in GA4 and Meta Pixel + Conversions API (deduplicated)
+  useEffect(() => {
+    if (googleKit?.enabled && googleKit.ga4MeasurementId && typeof window.gtag === 'function') {
+      window.gtag('event', 'page_view', {
+        page_path: currentPath,
+        page_title: document.title,
+      });
+    }
+
+    if (metaPixel?.enabled && metaPixel.pixelId) {
+      trackMetaEvent({ eventName: 'PageView' });
+    }
+  }, [
+    googleKit?.enabled,
+    googleKit?.ga4MeasurementId,
+    metaPixel?.enabled,
+    metaPixel?.pixelId,
+    currentPath,
+  ]);
+
+  // 4. Mount active Custom Code Snippets scoped to the current storefront route
   const snippetsKey = JSON.stringify(
     snippets.map((s) => `${s.id}:${s.updatedAt}:${s.location}:${s.type}:${s.scope}:${s.enabled}`)
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Download, Edit3, FileText, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import { trackMetaEvent } from '../lib/metaPixel.ts';
 import type { Book, Review, User } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
 import { StarDisplay, StarInput } from './StarRating.tsx';
@@ -82,6 +83,18 @@ export function BookDetailView({
       loadDetail(true);
     }
   }, [catalogRevision]);
+
+  useEffect(() => {
+    if (!book) return;
+    trackMetaEvent({
+      eventName: 'ViewContent',
+      value: book.discounted_price,
+      currency: 'INR',
+      contentIds: [String(book.id)],
+      contentName: book.title,
+      numItems: 1,
+    });
+  }, [book?.id]);
 
   async function handleSubmitReview(e: React.FormEvent) {
     e.preventDefault();

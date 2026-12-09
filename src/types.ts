@@ -206,8 +206,22 @@ export interface CodeSnippet {
   updatedAt: string;
 }
 
+export interface MetaPixelPublicConfig {
+  enabled: boolean;
+  pixelId: string;
+  capiEnabled: boolean;
+}
+
+export interface MetaPixelAdminConfig extends MetaPixelPublicConfig {
+  hasAccessToken: boolean;
+  envTokenConfigured: boolean;
+  testEventCode: string;
+}
+
 export interface PublicIntegrations {
   googleKit: GoogleKitConfig;
+  metaPixel: MetaPixelPublicConfig;
   snippets: CodeSnippet[];
 }
+
 

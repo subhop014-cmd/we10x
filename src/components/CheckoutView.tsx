@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, Download, Lock, ShieldCheck, Smartphone } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import { getBrowserCookie, trackMetaBrowserOnly } from '../lib/metaPixel.ts';
 import type { Book, User } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
 import { CustomerAuthForm } from './CustomerAuthForm.tsx';
@@ -24,6 +25,7 @@ interface PendingGatewaySession {
   amountPaise: number;
   currency: string;
   challengeToken: string | null;
+  metaEventId?: string;
   book: { id: number; title: string; slug: string };
   prefill: { name: string; email: string; contact: string };
 }
@@ -40,9 +42,18 @@ declare global {
 function loadRazorpayScript(): Promise<boolean> {
   if (window.Razorpay) return Promise.resolve(true);
   return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => resolve(true);
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
   });
@@ -120,24 +131,39 @@ export function CheckoutView({
           customerName,
           customerEmail,
           customerPhone,
+          fbp: getBrowserCookie('_fbp') || undefined,
+          fbc: getBrowserCookie('_fbc') || undefined,
         }),
       });
 
-      if (orderSession.gatewayMode === 'razorpay' && orderSession.razorpayKeyId) {
+      if (orderSession.metaEventId) {
+        trackMetaBrowserOnly({
+          eventName: 'InitiateCheckout',
+          eventId: orderSession.metaEventId,
+          value: orderSession.amount,
+          currency: orderSession.currency,
+          contentIds: [String(orderSession.book.id)],
+          contentName: orderSession.book.title,
+          numItems: 1,
+        });
+      }
+
+      const razorpayKeyId = orderSession.razorpayKeyId || (import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim();
+      if (orderSession.gatewayMode === 'razorpay' && razorpayKeyId) {
         const loaded = await loadRazorpayScript();
         if (!loaded || !window.Razorpay) {
           throw new Error('Could not load Razorpay checkout script. Check your network connection.');
         }
 
         const rzp = new window.Razorpay({
-          key: orderSession.razorpayKeyId,
+          key: razorpayKeyId,
           amount: orderSession.amountPaise,
           currency: orderSession.currency,
           name: 'WE10X',
           description: orderSession.book.title,
           order_id: orderSession.gatewayOrderId,
           prefill: orderSession.prefill,
-          theme: { color: '#0B1B3A' },
+          theme: { color: '#0F1E36' },
           handler: async (response: {
             razorpay_order_id: string;
             razorpay_payment_id: string;
@@ -145,15 +171,39 @@ export function CheckoutView({
           }) => {
             setVerifying(true);
             try {
-              await apiFetch('/api/checkout/verify-payment', {
+              const verifyRes = await apiFetch<{
+                ok: boolean;
+                orderRef: string;
+                metaPurchase?: {
+                  eventId: string;
+                  value: number;
+                  currency: string;
+                  contentId: string;
+                  contentName: string;
+                };
+              }>('/api/checkout/verify-payment', {
                 method: 'POST',
                 body: JSON.stringify({
                   orderRef: orderSession.orderRef,
                   gatewayOrderId: response.razorpay_order_id,
                   gatewayPaymentId: response.razorpay_payment_id,
                   gatewaySignature: response.razorpay_signature,
+                  fbp: getBrowserCookie('_fbp') || undefined,
+                  fbc: getBrowserCookie('_fbc') || undefined,
                 }),
               });
+              if (verifyRes.metaPurchase) {
+                trackMetaBrowserOnly({
+                  eventName: 'Purchase',
+                  eventId: verifyRes.metaPurchase.eventId,
+                  value: verifyRes.metaPurchase.value,
+                  currency: verifyRes.metaPurchase.currency,
+                  contentIds: [verifyRes.metaPurchase.contentId],
+                  contentName: verifyRes.metaPurchase.contentName,
+                  numItems: 1,
+                  orderId: verifyRes.orderRef,
+                });
+              }
               setConfirmedOrderRef(orderSession.orderRef);
               setPurchasedOrderRef(orderSession.orderRef);
               onPurchaseComplete();
@@ -215,15 +265,39 @@ export function CheckoutView({
     setCheckoutError(null);
     try {
       const fakePayId = `pay_sbx_${Date.now().toString(36)}`;
-      await apiFetch('/api/checkout/verify-payment', {
+      const verifyRes = await apiFetch<{
+        ok: boolean;
+        orderRef: string;
+        metaPurchase?: {
+          eventId: string;
+          value: number;
+          currency: string;
+          contentId: string;
+          contentName: string;
+        };
+      }>('/api/checkout/verify-payment', {
         method: 'POST',
         body: JSON.stringify({
           orderRef: gatewaySession.orderRef,
           gatewayOrderId: gatewaySession.gatewayOrderId,
           gatewayPaymentId: fakePayId,
           challengeToken: gatewaySession.challengeToken,
+          fbp: getBrowserCookie('_fbp') || undefined,
+          fbc: getBrowserCookie('_fbc') || undefined,
         }),
       });
+      if (verifyRes.metaPurchase) {
+        trackMetaBrowserOnly({
+          eventName: 'Purchase',
+          eventId: verifyRes.metaPurchase.eventId,
+          value: verifyRes.metaPurchase.value,
+          currency: verifyRes.metaPurchase.currency,
+          contentIds: [verifyRes.metaPurchase.contentId],
+          contentName: verifyRes.metaPurchase.contentName,
+          numItems: 1,
+          orderId: verifyRes.orderRef,
+        });
+      }
       setConfirmedOrderRef(gatewaySession.orderRef);
       setPurchasedOrderRef(gatewaySession.orderRef);
       setGatewaySession(null);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
+import Razorpay from 'razorpay';
 import { createServer as createViteServer } from 'vite';
 import { db, type BookRow, type UserRow } from './src/server/db.ts';
 import {
@@ -14,6 +15,7 @@ import {
   extractAuthToken,
   hashPassword,
   isValidEmail,
+  parseCookies,
   resolveSafeChildPath,
   sanitizeSlug,
   setSessionCookie,
@@ -31,12 +33,16 @@ import {
   deleteCodeSnippet,
   getCodeSnippets,
   getGoogleKitConfig,
+  getMetaConfigAdmin,
   getPublicIntegrations,
   getSmtpConfigPublic,
   saveGoogleKitConfig,
+  saveMetaConfig,
   saveSmtpConfig,
+  sendMetaCapiEvent,
   sendOrderConfirmationEmail,
   sendWelcomeEmail,
+  testMetaCapiConnection,
   testSmtpSettings,
   updateCodeSnippet,
 } from './src/server/integrations.ts';
@@ -79,6 +85,17 @@ function getGatewayMode(): { mode: 'razorpay' | 'sandbox'; razorpayKeyId: string
     return { mode: 'razorpay', razorpayKeyId: keyId };
   }
   return { mode: 'sandbox', razorpayKeyId: null };
+}
+
+function getRazorpayClient(): { client: Razorpay; keyId: string; keySecret: string } | null {
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  if (!keyId || !keySecret) return null;
+  return {
+    client: new Razorpay({ key_id: keyId, key_secret: keySecret }),
+    keyId,
+    keySecret,
+  };
 }
 
 function attachUser(req: AuthedRequest, _res: Response, next: NextFunction): void {
@@ -225,8 +242,64 @@ async function startServer(): Promise<void> {
     res.json({ settings: getSiteSettings() });
   });
 
+  function getClientIp(req: Request): string {
+    const xff = req.headers['x-forwarded-for'];
+    const raw = Array.isArray(xff) ? xff[0] : typeof xff === 'string' ? xff.split(',')[0] : req.ip || '';
+    return String(raw || '').trim().replace(/^::ffff:/, '');
+  }
+
+  function getMetaBrowserContext(req: Request): { fbp?: string; fbc?: string; clientIp?: string; userAgent?: string } {
+    const cookies = parseCookies(req);
+    const fbp = String(req.body?.fbp || cookies._fbp || '').trim() || undefined;
+    const fbc = String(req.body?.fbc || cookies._fbc || '').trim() || undefined;
+    const clientIp = getClientIp(req) || undefined;
+    const userAgent = String(req.headers['user-agent'] || '').trim() || undefined;
+    return { fbp, fbc, clientIp, userAgent };
+  }
+
   app.get('/api/integrations', (_req: Request, res: Response) => {
     res.json({ integrations: getPublicIntegrations() });
+  });
+
+  app.post('/api/meta/event', (req: AuthedRequest, res: Response) => {
+    const eventName = String(req.body?.eventName || '').trim();
+    if (!['PageView', 'ViewContent', 'InitiateCheckout'].includes(eventName)) {
+      res.status(400).json({ error: 'Unsupported Meta event name.' });
+      return;
+    }
+
+    const eventId = String(req.body?.eventId || '').trim().slice(0, 100);
+    if (!eventId) {
+      res.status(400).json({ error: 'eventId is required.' });
+      return;
+    }
+
+    const ctx = getMetaBrowserContext(req);
+    const rawIds = Array.isArray(req.body?.contentIds)
+      ? req.body.contentIds.map((v: unknown) => String(v).trim()).filter(Boolean).slice(0, 20)
+      : undefined;
+    const rawValue = req.body?.value !== undefined ? Number(req.body.value) : undefined;
+
+    void sendMetaCapiEvent({
+      eventName: eventName as 'PageView' | 'ViewContent' | 'InitiateCheckout',
+      eventId,
+      eventSourceUrl: String(req.body?.eventSourceUrl || '').trim() || undefined,
+      clientIp: ctx.clientIp,
+      userAgent: ctx.userAgent,
+      fbp: ctx.fbp,
+      fbc: ctx.fbc,
+      userId: req.authUser?.id,
+      email: req.authUser?.email,
+      phone: req.authUser?.phone,
+      fullName: req.authUser?.name,
+      value: rawValue !== undefined && Number.isFinite(rawValue) ? rawValue : undefined,
+      currency: String(req.body?.currency || 'INR').trim().toUpperCase() || 'INR',
+      contentIds: rawIds,
+      contentName: String(req.body?.contentName || '').trim() || undefined,
+      numItems: req.body?.numItems !== undefined ? Number(req.body.numItems) : undefined,
+    });
+
+    res.json({ ok: true });
   });
 
   app.get('/api/books', (_req: Request, res: Response) => {
@@ -790,40 +863,46 @@ async function startServer(): Promise<void> {
     }
 
     const amount = book.discounted_price;
+    const amountPaise = Math.round(Number(amount) * 100);
+    if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+      res.status(400).json({ error: 'Minimum order amount is ₹1 (100 paise).' });
+      return;
+    }
+
     const orderRef = 'WE10X-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
     const gw = getGatewayMode();
+    const rzp = getRazorpayClient();
 
     let gatewayOrderId = '';
     let challengeToken: string | null = null;
 
-    if (gw.mode === 'razorpay' && gw.razorpayKeyId) {
-      const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-      const authHeader = 'Basic ' + Buffer.from(`${gw.razorpayKeyId}:${keySecret}`).toString('base64');
+    if (gw.mode === 'razorpay' && rzp) {
       try {
-        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: authHeader,
+        const rzpOrder = await rzp.client.orders.create({
+          amount: amountPaise,
+          currency: 'INR',
+          receipt: orderRef,
+          notes: {
+            book_id: String(book.id),
+            user_id: String(user.id),
           },
-          body: JSON.stringify({
-            amount: amount * 100,
-            currency: 'INR',
-            receipt: orderRef,
-            notes: {
-              book_id: String(book.id),
-              user_id: String(user.id),
-            },
-          }),
         });
-        const rzpData = (await rzpRes.json()) as { id?: string; error?: { description?: string } };
-        if (!rzpRes.ok || !rzpData.id) {
-          res.status(502).json({ error: rzpData.error?.description || 'Payment gateway could not initialize order.' });
+        if (!rzpOrder?.id) {
+          res.status(500).json({ error: 'Payment gateway could not initialize order.' });
           return;
         }
-        gatewayOrderId = rzpData.id;
-      } catch {
-        res.status(502).json({ error: 'Unable to reach payment gateway. Please try again.' });
+        gatewayOrderId = rzpOrder.id;
+      } catch (err) {
+        const rzpErr = err as { statusCode?: number; error?: { description?: string } };
+        if (rzpErr?.statusCode === 401) {
+          res.status(401).json({
+            error: rzpErr.error?.description || 'Razorpay authentication failed. Check API credentials.',
+          });
+          return;
+        }
+        res.status(500).json({
+          error: rzpErr?.error?.description || 'Unable to create Razorpay order. Please try again.',
+        });
         return;
       }
     } else {
@@ -840,6 +919,28 @@ async function startServer(): Promise<void> {
     `
     ).run(orderRef, user.id, book.id, customerName, customerEmail, customerPhone, amount, gw.mode, gatewayOrderId);
 
+    const metaEventId = `ic_${orderRef}`;
+    const metaCtx = getMetaBrowserContext(req);
+    const origin = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    void sendMetaCapiEvent({
+      eventName: 'InitiateCheckout',
+      eventId: metaEventId,
+      eventSourceUrl: `${origin}/checkout/${encodeURIComponent(book.slug)}`,
+      clientIp: metaCtx.clientIp,
+      userAgent: metaCtx.userAgent,
+      fbp: metaCtx.fbp,
+      fbc: metaCtx.fbc,
+      userId: user.id,
+      email: customerEmail,
+      phone: customerPhone,
+      fullName: customerName,
+      value: amount,
+      currency: 'INR',
+      contentIds: [String(book.id)],
+      contentName: book.title,
+      numItems: 1,
+    });
+
     res.status(201).json({
       orderRef,
       gatewayMode: gw.mode,
@@ -849,6 +950,7 @@ async function startServer(): Promise<void> {
       amountPaise: amount * 100,
       currency: 'INR',
       challengeToken,
+      metaEventId,
       book: {
         id: book.id,
         title: book.title,
@@ -903,14 +1005,17 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const gw = getGatewayMode();
+    const rzp = getRazorpayClient();
     if (order.gateway === 'razorpay') {
-      if (gw.mode !== 'razorpay' || !gw.razorpayKeyId) {
+      if (!gatewaySignature) {
+        res.status(400).json({ error: 'Missing required payment signature.' });
+        return;
+      }
+      if (!rzp) {
         res.status(500).json({ error: 'Razorpay secret is not configured on the server.' });
         return;
       }
-      const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-      const sigOk = verifyRazorpaySignature(gatewayOrderId, gatewayPaymentId, gatewaySignature, keySecret);
+      const sigOk = verifyRazorpaySignature(gatewayOrderId, gatewayPaymentId, gatewaySignature, rzp.keySecret);
       if (!sigOk) {
         db.prepare(`UPDATE orders SET status = 'failed', failure_reason = ? WHERE id = ?`).run(
           'Signature verification failed',
@@ -922,13 +1027,9 @@ async function startServer(): Promise<void> {
 
       // Cross-check live Razorpay payment status server-side
       try {
-        const authHeader = 'Basic ' + Buffer.from(`${gw.razorpayKeyId}:${keySecret}`).toString('base64');
-        const payRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(gatewayPaymentId)}`, {
-          headers: { Authorization: authHeader },
-        });
-        const payData = (await payRes.json()) as { status?: string; amount?: number; order_id?: string };
+        const payData = await rzp.client.payments.fetch(gatewayPaymentId);
         const validStatus = payData.status === 'captured' || payData.status === 'authorized';
-        if (!payRes.ok || !validStatus || payData.order_id !== gatewayOrderId || payData.amount !== (order.amount as number) * 100) {
+        if (!validStatus || payData.order_id !== gatewayOrderId || Number(payData.amount) !== (order.amount as number) * 100) {
           db.prepare(`UPDATE orders SET status = 'failed', failure_reason = ? WHERE id = ?`).run(
             `Gateway status unconfirmed (${payData.status || 'unknown'})`,
             order.id as number
@@ -936,8 +1037,13 @@ async function startServer(): Promise<void> {
           res.status(400).json({ error: 'Payment was not confirmed as captured by the payment gateway.' });
           return;
         }
-      } catch {
-        res.status(502).json({ error: 'Could not verify payment status with gateway.' });
+      } catch (err) {
+        const rzpErr = err as { statusCode?: number; error?: { description?: string } };
+        if (rzpErr?.statusCode === 401) {
+          res.status(401).json({ error: 'Razorpay authentication failed while confirming payment.' });
+          return;
+        }
+        res.status(500).json({ error: 'Could not verify payment status with gateway.' });
         return;
       }
     } else {
@@ -972,21 +1078,61 @@ async function startServer(): Promise<void> {
       `UPDATE orders SET status = 'paid', gateway_payment_id = ?, failure_reason = NULL, paid_at = datetime('now') WHERE id = ?`
     ).run(gatewayPaymentId, order.id as number);
 
-    // Non-blocking SMTP order confirmation receipt if configured by admin
+    // Non-blocking SMTP order confirmation receipt & Meta CAPI Purchase event
     const purchasedBook = db
-      .prepare('SELECT title FROM books WHERE id = ?')
-      .get(order.book_id as number) as { title: string } | undefined;
+      .prepare('SELECT title, slug FROM books WHERE id = ?')
+      .get(order.book_id as number) as { title: string; slug: string } | undefined;
     const origin = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    const bookTitle = purchasedBook?.title || 'WE10X Digital Edition';
+    const orderAmount = Number(order.amount || 0);
+    const customerEmail = String(order.customer_email || user.email);
+    const customerName = String(order.customer_name || user.name);
+    const customerPhone = String(order.customer_phone || user.phone || '');
+
     void sendOrderConfirmationEmail({
-      toEmail: String(order.customer_email || user.email),
-      customerName: String(order.customer_name || user.name),
+      toEmail: customerEmail,
+      customerName,
       orderRef,
-      bookTitle: purchasedBook?.title || 'WE10X Digital Edition',
-      amount: Number(order.amount || 0),
+      bookTitle,
+      amount: orderAmount,
       libraryUrl: `${origin}/library`,
     });
 
-    res.json({ ok: true, orderRef });
+    const purchaseEventId = `pur_${orderRef}`;
+    const metaCtx = getMetaBrowserContext(req);
+    void sendMetaCapiEvent({
+      eventName: 'Purchase',
+      eventId: purchaseEventId,
+      eventSourceUrl: purchasedBook?.slug
+        ? `${origin}/checkout/${encodeURIComponent(purchasedBook.slug)}`
+        : `${origin}/library`,
+      clientIp: metaCtx.clientIp,
+      userAgent: metaCtx.userAgent,
+      fbp: metaCtx.fbp,
+      fbc: metaCtx.fbc,
+      userId: user.id,
+      email: customerEmail,
+      phone: customerPhone,
+      fullName: customerName,
+      value: orderAmount,
+      currency: 'INR',
+      contentIds: [String(order.book_id)],
+      contentName: bookTitle,
+      numItems: 1,
+      orderId: orderRef,
+    });
+
+    res.json({
+      ok: true,
+      orderRef,
+      metaPurchase: {
+        eventId: purchaseEventId,
+        value: orderAmount,
+        currency: 'INR',
+        contentId: String(order.book_id),
+        contentName: bookTitle,
+      },
+    });
   });
 
   app.post('/api/checkout/mark-status', requireAuth, (req: AuthedRequest, res: Response) => {
@@ -1781,6 +1927,35 @@ async function startServer(): Promise<void> {
       res.json({ googleKit: updated });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid Google Site Kit settings.' });
+    }
+  });
+
+  app.get('/api/admin/integrations/meta', requireAdmin, (_req: Request, res: Response) => {
+    res.json({ metaPixel: getMetaConfigAdmin() });
+  });
+
+  app.put('/api/admin/integrations/meta', requireAdmin, (req: Request, res: Response) => {
+    try {
+      const updated = saveMetaConfig(req.body || {});
+      res.json({ metaPixel: updated });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid Meta Pixel & CAPI settings.' });
+    }
+  });
+
+  app.post('/api/admin/integrations/meta/test', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const origin = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+      const testEventCode = typeof req.body?.testEventCode === 'string' ? req.body.testEventCode.trim() : undefined;
+      const result = await testMetaCapiConnection({
+        origin,
+        clientIp: getClientIp(req) || undefined,
+        userAgent: String(req.headers['user-agent'] || '').trim() || undefined,
+        testEventCode,
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Meta Conversions API test failed.' });
     }
   });
 

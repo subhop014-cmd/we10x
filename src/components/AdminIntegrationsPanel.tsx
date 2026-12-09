@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Activity,
   BarChart3,
   CheckCircle2,
   Code2,
@@ -15,6 +16,7 @@ import { apiFetch } from '../lib/api.ts';
 import type {
   CodeSnippet,
   GoogleKitConfig,
+  MetaPixelAdminConfig,
   SmtpConfigPublic,
   SnippetLocation,
   SnippetScope,
@@ -26,7 +28,7 @@ interface AdminIntegrationsPanelProps {
   onIntegrationsUpdated: () => void;
 }
 
-type IntegrationSubTab = 'smtp' | 'google' | 'snippets';
+type IntegrationSubTab = 'smtp' | 'google' | 'meta' | 'snippets';
 
 const DEFAULT_SMTP_STATE: SmtpConfigPublic = {
   enabled: false,
@@ -49,6 +51,15 @@ const DEFAULT_GOOGLE_STATE: GoogleKitConfig = {
   searchConsoleVerification: '',
   googleAdsId: '',
   adsensePublisherId: '',
+};
+
+const DEFAULT_META_STATE: MetaPixelAdminConfig = {
+  enabled: true,
+  pixelId: '1518925760149684',
+  capiEnabled: true,
+  hasAccessToken: false,
+  envTokenConfigured: false,
+  testEventCode: '',
 };
 
 const LOCATION_LABELS: Record<SnippetLocation, string> = {
@@ -91,6 +102,12 @@ export function AdminIntegrationsPanel({
   const [googleKit, setGoogleKit] = useState<GoogleKitConfig>(DEFAULT_GOOGLE_STATE);
   const [googleSaving, setGoogleSaving] = useState(false);
 
+  // Meta Pixel & CAPI State
+  const [metaPixel, setMetaPixel] = useState<MetaPixelAdminConfig>(DEFAULT_META_STATE);
+  const [metaToken, setMetaToken] = useState('');
+  const [metaSaving, setMetaSaving] = useState(false);
+  const [metaTesting, setMetaTesting] = useState(false);
+
   // Code Snippets State
   const [snippets, setSnippets] = useState<CodeSnippet[]>([]);
   const [snippetModalOpen, setSnippetModalOpen] = useState(false);
@@ -106,14 +123,16 @@ export function AdminIntegrationsPanel({
   async function loadAll() {
     setLoading(true);
     try {
-      const [smtpRes, googleRes, snipRes] = await Promise.all([
+      const [smtpRes, googleRes, metaRes, snipRes] = await Promise.all([
         apiFetch<{ smtp: SmtpConfigPublic }>('/api/admin/integrations/smtp'),
         apiFetch<{ googleKit: GoogleKitConfig }>('/api/admin/integrations/google'),
+        apiFetch<{ metaPixel: MetaPixelAdminConfig }>('/api/admin/integrations/meta'),
         apiFetch<{ snippets: CodeSnippet[] }>('/api/admin/snippets'),
       ]);
       setSmtp(smtpRes.smtp);
       setTestEmailTo((prev) => prev || smtpRes.smtp.fromEmail || 'support@we10x.tech');
       setGoogleKit(googleRes.googleKit);
+      setMetaPixel(metaRes.metaPixel);
       setSnippets(snipRes.snippets);
     } catch (err) {
       onNotice('err', err instanceof Error ? err.message : 'Unable to load integration settings.');
@@ -210,6 +229,67 @@ export function AdminIntegrationsPanel({
       onNotice('err', err instanceof Error ? err.message : 'Could not save Google Site Kit settings.');
     } finally {
       setGoogleSaving(false);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // META PIXEL & CAPI HANDLERS
+  // ---------------------------------------------------------------------------
+  async function handleSaveMeta(e: React.FormEvent) {
+    e.preventDefault();
+    setMetaSaving(true);
+    try {
+      const data = await apiFetch<{ metaPixel: MetaPixelAdminConfig }>('/api/admin/integrations/meta', {
+        method: 'PUT',
+        body: JSON.stringify({
+          enabled: metaPixel.enabled,
+          pixelId: metaPixel.pixelId,
+          capiEnabled: metaPixel.capiEnabled,
+          testEventCode: metaPixel.testEventCode,
+          accessToken: metaToken.trim() || undefined,
+        }),
+      });
+      setMetaPixel(data.metaPixel);
+      setMetaToken('');
+      onIntegrationsUpdated();
+      onNotice('ok', 'Meta Pixel & Conversions API settings saved.');
+    } catch (err) {
+      onNotice('err', err instanceof Error ? err.message : 'Could not save Meta Pixel & CAPI settings.');
+    } finally {
+      setMetaSaving(false);
+    }
+  }
+
+  async function handleClearMetaToken() {
+    setMetaSaving(true);
+    try {
+      const data = await apiFetch<{ metaPixel: MetaPixelAdminConfig }>('/api/admin/integrations/meta', {
+        method: 'PUT',
+        body: JSON.stringify({ clearAccessToken: true }),
+      });
+      setMetaPixel(data.metaPixel);
+      setMetaToken('');
+      onIntegrationsUpdated();
+      onNotice('ok', 'Stored Meta Conversions API token cleared.');
+    } catch (err) {
+      onNotice('err', err instanceof Error ? err.message : 'Could not clear Meta CAPI token.');
+    } finally {
+      setMetaSaving(false);
+    }
+  }
+
+  async function handleTestMetaCapi() {
+    setMetaTesting(true);
+    try {
+      const data = await apiFetch<{ message: string }>('/api/admin/integrations/meta/test', {
+        method: 'POST',
+        body: JSON.stringify({ testEventCode: metaPixel.testEventCode || undefined }),
+      });
+      onNotice('ok', data.message);
+    } catch (err) {
+      onNotice('err', err instanceof Error ? err.message : 'Meta Conversions API test failed.');
+    } finally {
+      setMetaTesting(false);
     }
   }
 
@@ -330,6 +410,7 @@ export function AdminIntegrationsPanel({
         {[
           { id: 'smtp', label: 'SMTP Mail Setup', icon: Mail },
           { id: 'google', label: `Google Site Kit (${connectedGoogleCount})`, icon: BarChart3 },
+          { id: 'meta', label: 'Meta Pixel & CAPI', icon: Activity },
           { id: 'snippets', label: `Code Snippets (${snippets.length})`, icon: Code2 },
         ].map((item) => {
           const Icon = item.icon;
@@ -707,6 +788,158 @@ export function AdminIntegrationsPanel({
             </button>
           </div>
         </form>
+      )}
+
+      {/* 2B. META PIXEL & CONVERSIONS API PANEL */}
+      {subTab === 'meta' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleSaveMeta}
+            className="lg:col-span-8 bg-white border border-[#0F1E36]/8 rounded-xl p-6 space-y-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#0F1E36]/8">
+              <div>
+                <h2 className="text-base font-semibold text-[#0F1E36]">Meta Pixel &amp; Conversions API (CAPI)</h2>
+                <p className="text-xs text-[#526071] mt-0.5">
+                  Deduplicated browser Pixel + server-side CAPI tracking for PageView, ViewContent, InitiateCheckout, and verified Purchase.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F1E36] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={metaPixel.enabled}
+                  onChange={(e) => setMetaPixel({ ...metaPixel, enabled: e.target.checked })}
+                />
+                <span>Enable Meta Tracking</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-[#0F1E36] mb-1">Meta Pixel ID</label>
+                <input
+                  type="text"
+                  value={metaPixel.pixelId}
+                  onChange={(e) => setMetaPixel({ ...metaPixel, pixelId: e.target.value })}
+                  placeholder="1518925760149684"
+                  className="w-full min-h-[42px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3 text-sm font-mono"
+                />
+                <p className="text-[11px] text-[#526071] mt-1">
+                  Loaded automatically on storefront pages (never on /admin).
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0F1E36] mb-1">
+                  Test Event Code (optional)
+                </label>
+                <input
+                  type="text"
+                  value={metaPixel.testEventCode}
+                  onChange={(e) => setMetaPixel({ ...metaPixel, testEventCode: e.target.value })}
+                  placeholder="TEST12345"
+                  className="w-full min-h-[42px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3 text-sm font-mono"
+                />
+                <p className="text-[11px] text-[#526071] mt-1">
+                  Paste from Meta Events Manager &rarr; Test Events while debugging; clear when live.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-medium text-[#0F1E36]">
+                  Conversions API Access Token (Encrypted on Server)
+                </label>
+                {metaPixel.hasAccessToken && !metaPixel.envTokenConfigured && (
+                  <button
+                    type="button"
+                    onClick={handleClearMetaToken}
+                    className="text-[11px] text-red-700 hover:underline cursor-pointer"
+                  >
+                    Clear saved token
+                  </button>
+                )}
+              </div>
+              <input
+                type="password"
+                value={metaToken}
+                onChange={(e) => setMetaToken(e.target.value)}
+                placeholder={
+                  metaPixel.hasAccessToken
+                    ? 'Token saved securely (leave blank to keep)'
+                    : 'Paste Meta Conversions API Access Token (EAA...)'
+                }
+                className="w-full min-h-[42px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3 text-sm font-mono"
+              />
+              <p className="text-[11.5px] text-[#526071] mt-1">
+                Generate in Meta Events Manager &rarr; Settings &rarr; Conversions API &rarr; Generate access token. Customer emails, phones, and names are SHA-256 hashed before sending.
+              </p>
+            </div>
+
+            <label className="flex items-center gap-2.5 text-sm text-[#0F1E36] pt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={metaPixel.capiEnabled}
+                onChange={(e) => setMetaPixel({ ...metaPixel, capiEnabled: e.target.checked })}
+              />
+              <span>Send server-side Conversions API events with automatic browser Pixel deduplication</span>
+            </label>
+
+            <div className="flex justify-end pt-2 border-t border-[#0F1E36]/8">
+              <button
+                type="submit"
+                disabled={metaSaving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-lg bg-[#C84B17] hover:bg-[#AD3E10] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+              >
+                <Save className="w-4 h-4" aria-hidden="true" />
+                <span>{metaSaving ? 'Saving...' : 'Save Meta Pixel & CAPI'}</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="lg:col-span-4 bg-white border border-[#0F1E36]/8 rounded-xl p-6 space-y-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#0F1E36]">
+              <ShieldCheck className="w-4 h-4 text-[#C84B17]" aria-hidden="true" />
+              <span>CAPI Status &amp; Event Test</span>
+            </div>
+
+            <div className="text-xs space-y-1.5 p-3 rounded-lg bg-[#F8F8F6] border border-[#0F1E36]/8">
+              <p>
+                Browser Pixel:{' '}
+                <strong className={metaPixel.enabled && metaPixel.pixelId ? 'text-[#156F44]' : 'text-[#526071]'}>
+                  {metaPixel.enabled && metaPixel.pixelId ? `Active (${metaPixel.pixelId})` : 'Paused'}
+                </strong>
+              </p>
+              <p>
+                Server CAPI Token:{' '}
+                <strong className={metaPixel.hasAccessToken ? 'text-[#156F44]' : 'text-amber-700'}>
+                  {metaPixel.envTokenConfigured
+                    ? 'Set via .env'
+                    : metaPixel.hasAccessToken
+                    ? 'Encrypted & Saved'
+                    : 'Not Set Yet'}
+                </strong>
+              </p>
+              <p>
+                Events Tracked: <strong>PageView, ViewContent, InitiateCheckout, Purchase (INR)</strong>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={metaTesting}
+              onClick={handleTestMetaCapi}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-lg bg-[#0F1E36] hover:bg-[#1B3154] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{metaTesting ? 'Sending Test Event...' : 'Send Test CAPI Event'}</span>
+            </button>
+            <p className="text-[11px] text-[#526071] leading-relaxed">
+              Save your Access Token first, then click above to verify live delivery to Meta Graph API.
+            </p>
+          </div>
+        </div>
       )}
 
       {/* 3. CODE SNIPPETS MANAGER */}

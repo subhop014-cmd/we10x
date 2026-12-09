@@ -6,6 +6,8 @@ import { db } from './db.ts';
 import type {
   CodeSnippet,
   GoogleKitConfig,
+  MetaPixelAdminConfig,
+  MetaPixelPublicConfig,
   PublicIntegrations,
   SmtpConfigPublic,
   SnippetLocation,
@@ -16,6 +18,7 @@ import type {
 const SMTP_KEY = 'smtp_settings_v1';
 const SMTP_CIPHER_ROW_KEY = 'smtp_cipher_key_v1';
 const GOOGLE_KIT_KEY = 'google_kit_v1';
+const META_PIXEL_KEY = 'meta_pixel_v1';
 const CODE_SNIPPETS_KEY = 'code_snippets_v1';
 
 interface StoredSmtpConfig {
@@ -599,11 +602,301 @@ export function deleteCodeSnippet(id: string): boolean {
   return true;
 }
 
+// -----------------------------------------------------------------------------
+// META PIXEL & CONVERSIONS API (CAPI)
+// -----------------------------------------------------------------------------
+interface StoredMetaConfig {
+  enabled: boolean;
+  pixelId: string;
+  capiEnabled: boolean;
+  accessTokenEnc: string;
+  testEventCode: string;
+}
+
+const DEFAULT_META_PIXEL: StoredMetaConfig = {
+  enabled: true,
+  pixelId: '1518925760149684',
+  capiEnabled: true,
+  accessTokenEnc: '',
+  testEventCode: '',
+};
+
+function getStoredMetaConfig(): StoredMetaConfig {
+  const parsed = readSettingJson<Partial<StoredMetaConfig>>(META_PIXEL_KEY);
+  if (!parsed) return { ...DEFAULT_META_PIXEL };
+  return {
+    enabled: parsed.enabled !== false,
+    pixelId: String(parsed.pixelId ?? DEFAULT_META_PIXEL.pixelId).trim(),
+    capiEnabled: parsed.capiEnabled !== false,
+    accessTokenEnc: typeof parsed.accessTokenEnc === 'string' ? parsed.accessTokenEnc : '',
+    testEventCode: String(parsed.testEventCode || '').trim(),
+  };
+}
+
+function getEffectiveMetaAccessToken(stored: StoredMetaConfig): string {
+  const decrypted = decryptSecret(stored.accessTokenEnc).trim();
+  if (decrypted) return decrypted;
+  return (process.env.META_CAPI_ACCESS_TOKEN || '').trim();
+}
+
+export function getMetaConfigPublic(): MetaPixelPublicConfig {
+  const stored = getStoredMetaConfig();
+  return {
+    enabled: stored.enabled,
+    pixelId: stored.pixelId,
+    capiEnabled: stored.capiEnabled && Boolean(getEffectiveMetaAccessToken(stored)),
+  };
+}
+
+export function getMetaConfigAdmin(): MetaPixelAdminConfig {
+  const stored = getStoredMetaConfig();
+  const envTokenConfigured = Boolean((process.env.META_CAPI_ACCESS_TOKEN || '').trim());
+  return {
+    enabled: stored.enabled,
+    pixelId: stored.pixelId,
+    capiEnabled: stored.capiEnabled,
+    hasAccessToken: Boolean(stored.accessTokenEnc) || envTokenConfigured,
+    envTokenConfigured,
+    testEventCode: stored.testEventCode,
+  };
+}
+
+export function saveMetaConfig(input: {
+  enabled?: boolean;
+  pixelId?: string;
+  capiEnabled?: boolean;
+  accessToken?: string;
+  clearAccessToken?: boolean;
+  testEventCode?: string;
+}): MetaPixelAdminConfig {
+  const current = getStoredMetaConfig();
+  const pixelId = String(input.pixelId ?? current.pixelId).trim();
+  if (pixelId && !/^\d{5,30}$/.test(pixelId)) {
+    throw new Error('Meta Pixel ID must be a numeric ID (5 to 30 digits).');
+  }
+
+  const testEventCode = String(input.testEventCode ?? current.testEventCode).trim().slice(0, 64);
+  if (testEventCode && !/^[a-zA-Z0-9_-]{3,64}$/.test(testEventCode)) {
+    throw new Error('Test Event Code may only contain letters, numbers, hyphens, and underscores.');
+  }
+
+  let nextTokenEnc = current.accessTokenEnc;
+  if (input.clearAccessToken) {
+    nextTokenEnc = '';
+  } else if (typeof input.accessToken === 'string' && input.accessToken.trim().length > 0) {
+    nextTokenEnc = encryptSecret(input.accessToken.trim());
+  }
+
+  const next: StoredMetaConfig = {
+    enabled: input.enabled !== undefined ? Boolean(input.enabled) : current.enabled,
+    pixelId,
+    capiEnabled: input.capiEnabled !== undefined ? Boolean(input.capiEnabled) : current.capiEnabled,
+    accessTokenEnc: nextTokenEnc,
+    testEventCode,
+  };
+
+  writeSettingJson(META_PIXEL_KEY, next);
+  return getMetaConfigAdmin();
+}
+
+function sha256Hex(normalized: string): string {
+  return crypto.createHash('sha256').update(normalized).digest('hex');
+}
+
+function normalizePhoneForMeta(rawPhone: string): string {
+  const digits = String(rawPhone || '').replace(/\D+/g, '');
+  if (!digits) return '';
+  if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
+    return `91${digits}`;
+  }
+  return digits;
+}
+
+export interface SendMetaCapiParams {
+  eventName: 'PageView' | 'ViewContent' | 'InitiateCheckout' | 'Purchase';
+  eventId: string;
+  eventSourceUrl?: string;
+  clientIp?: string;
+  userAgent?: string;
+  fbp?: string;
+  fbc?: string;
+  userId?: number;
+  email?: string;
+  phone?: string;
+  fullName?: string;
+  value?: number;
+  currency?: string;
+  contentIds?: string[];
+  contentName?: string;
+  numItems?: number;
+  orderId?: string;
+  overrideTestEventCode?: string;
+}
+
+export async function sendMetaCapiEvent(
+  params: SendMetaCapiParams
+): Promise<{ sent: boolean; eventsReceived?: number; fbtraceId?: string; error?: string }> {
+  const cfg = getStoredMetaConfig();
+  if (!cfg.enabled || !cfg.capiEnabled) {
+    return { sent: false, error: 'Meta Pixel or Conversions API is paused.' };
+  }
+  if (!cfg.pixelId || !/^\d{5,30}$/.test(cfg.pixelId)) {
+    return { sent: false, error: 'Valid numeric Meta Pixel ID is not configured.' };
+  }
+
+  const accessToken = getEffectiveMetaAccessToken(cfg);
+  if (!accessToken) {
+    return { sent: false, error: 'Meta Conversions API Access Token is not configured.' };
+  }
+
+  const userData: Record<string, unknown> = {
+    country: [sha256Hex('in')],
+  };
+
+  const cleanEmail = String(params.email || '').trim().toLowerCase();
+  if (cleanEmail) {
+    userData.em = [sha256Hex(cleanEmail)];
+  }
+  const cleanPhone = normalizePhoneForMeta(params.phone || '');
+  if (cleanPhone) {
+    userData.ph = [sha256Hex(cleanPhone)];
+  }
+  const cleanName = String(params.fullName || '').trim().toLowerCase();
+  if (cleanName) {
+    const parts = cleanName.split(/\s+/).filter(Boolean);
+    if (parts[0]) userData.fn = [sha256Hex(parts[0])];
+    if (parts.length > 1) userData.ln = [sha256Hex(parts.slice(1).join(' '))];
+  }
+  if (params.userId && Number.isInteger(params.userId)) {
+    userData.external_id = [sha256Hex(String(params.userId))];
+  }
+  if (params.clientIp) {
+    userData.client_ip_address = params.clientIp;
+  }
+  if (params.userAgent) {
+    userData.client_user_agent = params.userAgent;
+  }
+  if (params.fbp) {
+    userData.fbp = params.fbp;
+  }
+  if (params.fbc) {
+    userData.fbc = params.fbc;
+  }
+
+  const customData: Record<string, unknown> = {};
+  if (typeof params.value === 'number' && Number.isFinite(params.value)) {
+    customData.value = params.value;
+    customData.currency = params.currency || 'INR';
+  }
+  if (params.contentIds && params.contentIds.length > 0) {
+    customData.content_ids = params.contentIds.slice(0, 20);
+    customData.content_type = 'product';
+  }
+  if (params.contentName) {
+    customData.content_name = String(params.contentName).slice(0, 200);
+  }
+  if (typeof params.numItems === 'number' && Number.isFinite(params.numItems)) {
+    customData.num_items = params.numItems;
+  }
+  if (params.orderId) {
+    customData.order_id = String(params.orderId).slice(0, 100);
+  }
+
+  const eventPayload: Record<string, unknown> = {
+    event_name: params.eventName,
+    event_time: Math.floor(Date.now() / 1000),
+    event_id: params.eventId,
+    action_source: 'website',
+    user_data: userData,
+  };
+  if (params.eventSourceUrl && /^https?:\/\//i.test(params.eventSourceUrl)) {
+    eventPayload.event_source_url = params.eventSourceUrl.slice(0, 500);
+  }
+  if (Object.keys(customData).length > 0) {
+    eventPayload.custom_data = customData;
+  }
+
+  const testCode = (params.overrideTestEventCode ?? cfg.testEventCode).trim();
+  const bodyPayload: Record<string, unknown> = {
+    data: [eventPayload],
+    access_token: accessToken,
+    ...(testCode ? { test_event_code: testCode } : {}),
+  };
+
+  try {
+    const endpoint = `https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.pixelId)}/events`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyPayload),
+    });
+    const data = (await res.json()) as {
+      events_received?: number;
+      fbtrace_id?: string;
+      error?: { message?: string; error_user_msg?: string };
+    };
+    if (!res.ok) {
+      const msg = data.error?.error_user_msg || data.error?.message || `Meta Graph API error (${res.status}).`;
+      return { sent: false, error: msg };
+    }
+    return {
+      sent: true,
+      eventsReceived: data.events_received ?? 1,
+      fbtraceId: data.fbtrace_id,
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      error: err instanceof Error ? err.message : 'Unable to reach Meta Conversions API.',
+    };
+  }
+}
+
+export async function testMetaCapiConnection(params: {
+  origin: string;
+  clientIp?: string;
+  userAgent?: string;
+  testEventCode?: string;
+}): Promise<{ ok: boolean; eventsReceived: number; fbtraceId?: string; message: string }> {
+  const cfg = getStoredMetaConfig();
+  if (!cfg.pixelId || !/^\d{5,30}$/.test(cfg.pixelId)) {
+    throw new Error('Enter and save a valid Meta Pixel ID before testing.');
+  }
+  if (!getEffectiveMetaAccessToken(cfg)) {
+    throw new Error('Paste and save your Meta Conversions API Access Token before sending a test event.');
+  }
+  const eventId = `test_${crypto.randomBytes(6).toString('hex')}`;
+  const result = await sendMetaCapiEvent({
+    eventName: 'PageView',
+    eventId,
+    eventSourceUrl: `${params.origin}/`,
+    clientIp: params.clientIp,
+    userAgent: params.userAgent,
+    overrideTestEventCode: params.testEventCode,
+  });
+
+  if (!result.sent) {
+    throw new Error(result.error || 'Meta Conversions API test failed.');
+  }
+
+  return {
+    ok: true,
+    eventsReceived: result.eventsReceived ?? 1,
+    fbtraceId: result.fbtraceId,
+    message: `Meta Conversions API connected! Received ${result.eventsReceived ?? 1} test event${
+      params.testEventCode || cfg.testEventCode ? ` (Test Code: ${params.testEventCode || cfg.testEventCode})` : ''
+    }.`,
+  };
+}
+
 export function getPublicIntegrations(): PublicIntegrations {
   const googleKit = getGoogleKitConfig();
+  const metaPixel = getMetaConfigPublic();
   const snippets = getCodeSnippets().filter((s) => s.enabled);
   return {
     googleKit,
+    metaPixel,
     snippets,
   };
 }
+
