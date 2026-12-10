@@ -255,9 +255,10 @@ export default function App() {
         routeScope={routeScope}
         currentPath={currentPath}
       />
-      {/* Calm 3-Zone Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#F8F8F6]/92 backdrop-blur-md border-b border-[#0F1E36]/8">
-        <div className="max-w-[1120px] mx-auto px-5 sm:px-6 h-[74px] md:h-[82px] flex items-center justify-between gap-8">
+      {/* Calm 3-Zone Top Bar with WE10X Tri-Color Brand Accent */}
+      <header className="sticky top-0 z-40 bg-white/94 backdrop-blur-md border-b border-[#0066FF]/10">
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#0A1D56] via-[#0066FF] to-[#FF5500]" />
+        <div className="max-w-[1120px] mx-auto px-5 sm:px-6 h-[70px] md:h-[78px] flex items-center justify-between gap-8">
           {/* Zone 1: Logo */}
           <button
             type="button"
@@ -488,9 +489,9 @@ export default function App() {
         )}
       </main>
 
-      {/* Calm, Quiet Editorial Footer */}
+      {/* Warm Sky-Tinted Editorial Footer */}
       <footer
-        className={`bg-[#F1F2EE] border-t border-[#0F1E36]/8 text-[#526071] pt-14 text-sm ${
+        className={`bg-gradient-to-b from-[#EFF6FF] to-[#E2E8F0]/75 border-t border-[#0066FF]/12 text-[#334155] pt-14 text-sm ${
           route.name === 'home' ? 'pb-24 md:pb-14' : 'pb-14'
         }`}
       >
@@ -573,7 +574,7 @@ export default function App() {
                     href="https://wa.me/919999999999?text=Hi%20WE10X%20Support%2C%20I%20have%20a%20question%20about%20the%205-Book%20AI%20Combo."
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#0F1E36] transition-colors font-medium text-[#0F1E36]"
+                    className="hover:text-[#065F46] transition-colors font-semibold text-[#047857]"
                   >
                     WhatsApp Support
                   </a>

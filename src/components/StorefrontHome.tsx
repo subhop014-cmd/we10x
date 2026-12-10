@@ -46,6 +46,9 @@ const TESTIMONIAL_ITEMS = [
     result: 'Cut weekly MIS reporting time from 4 hours to 35 minutes',
     quote:
       'I used to dread Friday pivot and XLOOKUP errors. The copy-paste Excel prompts let me clean raw GST sheets in minutes without asking IT for help.',
+    cardTheme: 'bg-[#ECFDF5]/80 border-[#10B981]/25',
+    resultColor: 'text-[#047857]',
+    ringColor: 'border-[#10B981]/50',
   },
   {
     name: 'Rohan Deshmukh',
@@ -54,6 +57,9 @@ const TESTIMONIAL_ITEMS = [
     result: 'Turned rough meeting notes into a 12-slide QBR deck in 25 mins',
     quote:
       'Most AI guides sound robotic. The Presentations playbook gave me a clear structure for leadership slides that actually reads like a senior manager wrote it.',
+    cardTheme: 'bg-[#FFF7ED]/85 border-[#F97316]/25',
+    resultColor: 'text-[#C2410C]',
+    ringColor: 'border-[#F97316]/50',
   },
   {
     name: 'Priya Nair',
@@ -62,6 +68,9 @@ const TESTIMONIAL_ITEMS = [
     result: 'Rewrote LinkedIn profile & built 8 structured STAR answers',
     quote:
       'Before campus placements, I used the Interview & LinkedIn guides every evening. Having crisp Indian salary negotiation scripts made a huge difference.',
+    cardTheme: 'bg-[#EFF6FF]/85 border-[#3B82F6]/25',
+    resultColor: 'text-[#1D4ED8]',
+    ringColor: 'border-[#3B82F6]/50',
   },
   {
     name: 'Vikram Kulkarni',
@@ -70,6 +79,9 @@ const TESTIMONIAL_ITEMS = [
     result: 'Summarises 40-page vendor reports with zero guesswork',
     quote:
       'Simple English, zero technical jargon. I read the Research handbook on my phone during my commute and used the verification checklist that afternoon.',
+    cardTheme: 'bg-[#F5F3FF]/85 border-[#8B5CF6]/25',
+    resultColor: 'text-[#6D28D9]',
+    ringColor: 'border-[#8B5CF6]/50',
   },
 ];
 
@@ -85,6 +97,74 @@ const AUTHOR_PROFILE = {
     'Workflows tested on real Indian workplace tasks: MIS sheets, QBRs, and CTC rounds',
     'Written in plain English—zero Python, zero APIs, and zero prompt hype',
   ],
+};
+
+interface BookThemeStyle {
+  cardClass: string;
+  labelClass: string;
+  checkClass: string;
+  tabActiveClass: string;
+  tabHoverClass: string;
+  previewBorderClass: string;
+  previewPromptClass: string;
+}
+
+const DEFAULT_BOOK_THEME: BookThemeStyle = {
+  cardClass: 'bg-[#EFF6FF]/80 border-[#3B82F6]/25',
+  labelClass: 'text-[#1D4ED8]',
+  checkClass: 'text-[#1D4ED8]',
+  tabActiveClass: 'bg-[#1D4ED8] text-white border-[#1D4ED8]',
+  tabHoverClass: 'hover:border-[#3B82F6]/45',
+  previewBorderClass: 'border-[#3B82F6]/25 bg-[#EFF6FF]/65',
+  previewPromptClass: 'border-[#3B82F6]/20 bg-white',
+};
+
+const BOOK_COLOR_THEMES: Record<string, BookThemeStyle> = {
+  'ai-tools-for-excel': {
+    cardClass: 'bg-[#ECFDF5]/80 border-[#10B981]/30',
+    labelClass: 'text-[#047857]',
+    checkClass: 'text-[#059669]',
+    tabActiveClass: 'bg-[#047857] text-white border-[#047857]',
+    tabHoverClass: 'hover:border-[#10B981]/50',
+    previewBorderClass: 'border-[#10B981]/25 bg-[#ECFDF5]/70',
+    previewPromptClass: 'border-[#10B981]/25 bg-white',
+  },
+  'presentations-in-minutes-with-ai': {
+    cardClass: 'bg-[#FFF7ED]/85 border-[#F97316]/30',
+    labelClass: 'text-[#C2410C]',
+    checkClass: 'text-[#EA580C]',
+    tabActiveClass: 'bg-[#C2410C] text-white border-[#C2410C]',
+    tabHoverClass: 'hover:border-[#F97316]/50',
+    previewBorderClass: 'border-[#F97316]/25 bg-[#FFF7ED]/75',
+    previewPromptClass: 'border-[#F97316]/25 bg-white',
+  },
+  'linkedin-growth-playbook-with-ai': {
+    cardClass: 'bg-[#EFF6FF]/85 border-[#3B82F6]/30',
+    labelClass: 'text-[#1D4ED8]',
+    checkClass: 'text-[#2563EB]',
+    tabActiveClass: 'bg-[#1D4ED8] text-white border-[#1D4ED8]',
+    tabHoverClass: 'hover:border-[#3B82F6]/50',
+    previewBorderClass: 'border-[#3B82F6]/25 bg-[#EFF6FF]/75',
+    previewPromptClass: 'border-[#3B82F6]/25 bg-white',
+  },
+  'interview-success-with-ai': {
+    cardClass: 'bg-[#F5F3FF]/85 border-[#8B5CF6]/30',
+    labelClass: 'text-[#6D28D9]',
+    checkClass: 'text-[#7C3AED]',
+    tabActiveClass: 'bg-[#6D28D9] text-white border-[#6D28D9]',
+    tabHoverClass: 'hover:border-[#8B5CF6]/50',
+    previewBorderClass: 'border-[#8B5CF6]/25 bg-[#F5F3FF]/75',
+    previewPromptClass: 'border-[#8B5CF6]/25 bg-white',
+  },
+  'ai-research-and-report-writing-handbook': {
+    cardClass: 'bg-[#F0FDFA]/85 border-[#14B8A6]/30',
+    labelClass: 'text-[#0F766E]',
+    checkClass: 'text-[#0D9488]',
+    tabActiveClass: 'bg-[#0F766E] text-white border-[#0F766E]',
+    tabHoverClass: 'hover:border-[#14B8A6]/50',
+    previewBorderClass: 'border-[#14B8A6]/25 bg-[#F0FDFA]/75',
+    previewPromptClass: 'border-[#14B8A6]/25 bg-white',
+  },
 };
 
 // BOOK LEARNING OUTCOMES FOR THE 5-BOOK SOLUTION GRID (keyed by book slug)
@@ -329,6 +409,14 @@ const BOOK_PREVIEWS: Record<string, BookPreviewContent> = {
   },
 };
 
+const PAYMENT_METHODS = [
+  { name: 'UPI', style: 'bg-[#ECFDF5] text-[#047857] border-[#10B981]/40' },
+  { name: 'GPay', style: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#3B82F6]/40' },
+  { name: 'PhonePe', style: 'bg-[#F5F3FF] text-[#5B21B6] border-[#8B5CF6]/40' },
+  { name: 'Visa', style: 'bg-[#EFF6FF] text-[#1E3A8A] border-[#2563EB]/40' },
+  { name: 'Mastercard', style: 'bg-[#FFF7ED] text-[#C2410C] border-[#F97316]/40' },
+];
+
 interface StorefrontHomeProps {
   books: Book[];
   loadingBooks: boolean;
@@ -444,6 +532,7 @@ export function StorefrontHome({
 
   const activePreviewData =
     BOOK_PREVIEWS[activePreviewBook.slug] || BOOK_PREVIEWS['ai-tools-for-excel'];
+  const activePreviewTheme = BOOK_COLOR_THEMES[activePreviewBook.slug] || DEFAULT_BOOK_THEME;
 
   const homeFaqs = settings.faqs.slice(0, 6);
 
@@ -458,12 +547,12 @@ export function StorefrontHome({
   return (
     <div className="overflow-x-clip">
       {/* ====================================================================
-          SECTION 1: HERO — Outcome Headline, Combo Cover, Price & Instant Buy
+          SECTION 1: HERO — Vibrant Sunlit Tri-Color Canvas, Price & Instant Buy
          ==================================================================== */}
-      <section className="py-10 sm:py-14 lg:py-18 border-b border-[#0F1E36]/8 bg-[#F8F8F6]">
+      <section className="relative py-10 sm:py-14 lg:py-18 border-b border-[#0066FF]/12 bg-[linear-gradient(135deg,#EAF2FF_0%,#FFF6ED_52%,#E9FBF3_100%)]">
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="lg:col-span-7 min-w-0">
-            <p className="text-[13px] font-semibold tracking-wide uppercase text-[#C84B17] mb-3">
+            <p className="text-[13px] font-bold tracking-wide uppercase text-[#0052CC] mb-3">
               {settings.heroKicker || '5-Book AI & Career PDF Bundle · India Edition'}
             </p>
 
@@ -471,59 +560,66 @@ export function StorefrontHome({
               {settings.heroHeadline}
             </h1>
 
-            <p className="text-[16px] sm:text-[17px] text-[#526071] leading-[1.65] max-w-[560px] mb-7">
+            <p className="text-[16px] sm:text-[17px] text-[#334155] leading-[1.65] max-w-[560px] mb-7">
               {settings.heroSubheadline}
             </p>
 
-            {/* Price Anchor + Primary Buy CTA */}
-            <div className="bg-white border border-[#0F1E36]/10 rounded-2xl p-5 sm:p-6 max-w-[540px] mb-5">
-              {/* CUSTOMIZE: Update real combo price & MRP in /admin or src/server/seedAssets.ts */}
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4 tabular-nums">
-                <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3">
-                  <span className="text-[32px] sm:text-[36px] font-bold text-[#0F1E36] leading-none">
-                    ₹{comboPrice}
+            {/* Colorful Price Anchor + Primary Buy CTA Card */}
+            <div className="bg-white border border-[#0066FF]/15 rounded-2xl overflow-hidden shadow-[0_18px_42px_-20px_rgba(10,29,86,0.22)] max-w-[540px] mb-5">
+              <div className="h-1.5 bg-gradient-to-r from-[#0A1D56] via-[#0066FF] to-[#FF5500]" />
+              <div className="p-5 sm:p-6">
+                {/* CUSTOMIZE: Update real combo price & MRP in /admin or src/server/seedAssets.ts */}
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4 tabular-nums">
+                  <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3">
+                    <span className="text-[34px] sm:text-[38px] font-bold text-[#0F1E36] leading-none">
+                      ₹{comboPrice}
+                    </span>
+                    {comboMrp > comboPrice && (
+                      <span className="text-[17px] text-[#526071] line-through">₹{comboMrp}</span>
+                    )}
+                    <DiscountBadge
+                      originalPrice={comboMrp}
+                      discountedPrice={comboPrice}
+                      variant="accent"
+                    />
+                  </div>
+                  <span className="text-[12.5px] font-semibold text-[#0052CC]">
+                    One-time payment · All 5 PDFs
                   </span>
-                  {comboMrp > comboPrice && (
-                    <span className="text-[17px] text-[#526071] line-through">₹{comboMrp}</span>
-                  )}
-                  <DiscountBadge originalPrice={comboMrp} discountedPrice={comboPrice} variant="accent" />
                 </div>
-                <span className="text-[12.5px] font-medium text-[#526071]">
-                  One-time payment · All 5 PDFs
-                </span>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handlePrimaryComboBuy}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[50px] rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C84B17] hover:from-[#C2410C] hover:to-[#9A3412] text-white text-[15.5px] font-semibold shadow-[0_10px_24px_-10px_rgba(234,88,12,0.75)] transition-all whitespace-nowrap cursor-pointer"
+                  >
+                    {comboOwned ? (
+                      <>
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>Download 5-Book Combo PDF</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{settings.heroPrimaryCta || 'Buy Now'} — ₹{comboPrice}</span>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+
+                  <a
+                    href="#preview"
+                    className="inline-flex items-center justify-center px-5 py-3.5 min-h-[50px] rounded-xl border border-[#0066FF]/25 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#0A1D56] text-[14px] font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Free Sample
+                  </a>
+                </div>
+
+                <p className="text-[13px] text-[#334155] mt-3.5 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-[#059669] shrink-0" aria-hidden="true" />
+                  <span>Instant PDF download &bull; UPI, cards &amp; wallets accepted</span>
+                </p>
               </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handlePrimaryComboBuy}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[50px] rounded-xl bg-[#C84B17] hover:bg-[#AD3E10] text-white text-[15.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  {comboOwned ? (
-                    <>
-                      <Download className="w-4 h-4" aria-hidden="true" />
-                      <span>Download 5-Book Combo PDF</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>{settings.heroPrimaryCta || 'Buy Now'} — ₹{comboPrice}</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
-
-                <a
-                  href="#preview"
-                  className="inline-flex items-center justify-center px-5 py-3.5 min-h-[50px] rounded-xl border border-[#0F1E36]/15 bg-[#F8F8F6] hover:border-[#0F1E36]/35 text-[#0F1E36] text-[14px] font-semibold transition-colors whitespace-nowrap"
-                >
-                  Free Sample
-                </a>
-              </div>
-
-              <p className="text-[13px] text-[#526071] mt-3.5 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-[#156F44] shrink-0" aria-hidden="true" />
-                <span>Instant PDF download &bull; UPI, cards &amp; wallets accepted</span>
-              </p>
             </div>
           </div>
 
@@ -535,38 +631,38 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 2: TRUST STRIP — Readers, Rating & Indian Payment Methods
+          SECTION 2: TRUST STRIP — Rich Navy Band & Color-Matched Payment Tiles
          ==================================================================== */}
       <section
         aria-label="Reader trust and accepted Indian payment methods"
-        className="bg-white border-b border-[#0F1E36]/8 py-5"
+        className="bg-gradient-to-r from-[#0A1D56] via-[#133273] to-[#0F1E36] text-white py-5 border-b border-white/10"
       >
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px] text-[#0F1E36] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px] text-white tabular-nums">
             {/* CUSTOMIZE: Reader count text is controlled in TRUST_STRIP_CONFIG above */}
             <span className="font-semibold">{TRUST_STRIP_CONFIG.readerCountText}</span>
 
             <span className="inline-flex items-center gap-1.5" aria-label={`Rated ${avgRating} out of 5`}>
-              <span className="inline-flex items-center text-[#C84B17]" aria-hidden="true">
+              <span className="inline-flex items-center text-[#FBBF24]" aria-hidden="true">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <Star key={star} className="w-3.5 h-3.5 fill-current" />
                 ))}
               </span>
-              <span className="font-semibold">{avgRating}/5</span>
-              <span className="text-[#526071]">
+              <span className="font-semibold text-[#FBBF24]">{avgRating}/5</span>
+              <span className="text-[#CBD5E1]">
                 {totalReviews > 0 ? `(${totalReviews} verified reviews)` : TRUST_STRIP_CONFIG.ratingLabel}
               </span>
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-semibold text-[#0F1E36]">
-            <span className="text-[#526071] font-medium mr-1">Pay securely with:</span>
-            {['UPI', 'GPay', 'PhonePe', 'Visa', 'Mastercard'].map((method) => (
+          <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold">
+            <span className="text-[#CBD5E1] font-medium mr-1">Pay securely with:</span>
+            {PAYMENT_METHODS.map((method) => (
               <span
-                key={method}
-                className="px-2.5 py-1 rounded-md border border-[#0F1E36]/12 bg-[#F8F8F6] text-[#0F1E36] tracking-wide"
+                key={method.name}
+                className={`px-2.5 py-1 rounded-md border tracking-wide ${method.style}`}
               >
-                {method}
+                {method.name}
               </span>
             ))}
           </div>
@@ -574,12 +670,12 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 3: PROBLEM SECTION — 3 Everyday Workplace Pain Points
+          SECTION 3: PROBLEM SECTION — 3 Distinct Tinted Pain-Point Cards
          ==================================================================== */}
-      <section className="py-14 sm:py-18 bg-[#F8F8F6]" id="problem">
+      <section className="py-14 sm:py-18 bg-white" id="problem">
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6">
           <div className="max-w-[660px] mb-10">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#C84B17] mb-2">
+            <p className="text-[13px] font-bold uppercase tracking-wide text-[#EA580C] mb-2">
               Why most professionals feel stuck
             </p>
             <h2 className="font-display text-[1.7rem] sm:text-[2.2rem] font-medium text-[#0F1E36] leading-tight text-balance">
@@ -588,38 +684,38 @@ export function StorefrontHome({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <article className="bg-white border border-[#0F1E36]/8 rounded-2xl p-6">
-              <div className="w-10 h-10 rounded-xl bg-[#0F1E36] text-white flex items-center justify-center mb-4">
+            <article className="bg-[#ECFDF5]/85 border border-[#10B981]/30 rounded-2xl p-6">
+              <div className="w-11 h-11 rounded-xl bg-[#059669] text-white flex items-center justify-center mb-4">
                 <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-[17px] font-semibold text-[#0F1E36] mb-2">
                 Wasting hours stuck in Excel
               </h3>
-              <p className="text-[14.5px] text-[#526071] leading-relaxed">
+              <p className="text-[14.5px] text-[#334155] leading-relaxed">
                 Searching forums for XLOOKUP syntax, fixing broken #N/A formulas, and cleaning raw CSV exports manually before every weekly review.
               </p>
             </article>
 
-            <article className="bg-white border border-[#0F1E36]/8 rounded-2xl p-6">
-              <div className="w-10 h-10 rounded-xl bg-[#0F1E36] text-white flex items-center justify-center mb-4">
+            <article className="bg-[#EFF6FF]/90 border border-[#3B82F6]/30 rounded-2xl p-6">
+              <div className="w-11 h-11 rounded-xl bg-[#1D4ED8] text-white flex items-center justify-center mb-4">
                 <UserX className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-[17px] font-semibold text-[#0F1E36] mb-2">
                 An invisible LinkedIn profile
               </h3>
-              <p className="text-[14.5px] text-[#526071] leading-relaxed">
+              <p className="text-[14.5px] text-[#334155] leading-relaxed">
                 Doing strong work quietly while outdated headlines keep recruiters from finding you—and staring at blank screens whenever you try posting.
               </p>
             </article>
 
-            <article className="bg-white border border-[#0F1E36]/8 rounded-2xl p-6">
-              <div className="w-10 h-10 rounded-xl bg-[#0F1E36] text-white flex items-center justify-center mb-4">
+            <article className="bg-[#FFF7ED]/90 border border-[#F97316]/30 rounded-2xl p-6">
+              <div className="w-11 h-11 rounded-xl bg-[#EA580C] text-white flex items-center justify-center mb-4">
                 <MessageSquareWarning className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-[17px] font-semibold text-[#0F1E36] mb-2">
                 Struggling in crucial interviews
               </h3>
-              <p className="text-[14.5px] text-[#526071] leading-relaxed">
+              <p className="text-[14.5px] text-[#334155] leading-relaxed">
                 Knowing the job inside out, yet rambling through unstructured answers or freezing when HR asks about career switches and expected CTC.
               </p>
             </article>
@@ -628,13 +724,16 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 4: SOLUTION — All 5 Books With Covers, Benefits & Bullets
+          SECTION 4: SOLUTION — 5 Domain-Colored Book Cards + Gradient Combo Card
          ==================================================================== */}
-      <section className="py-14 sm:py-20 bg-white border-y border-[#0F1E36]/8" id="solution">
+      <section
+        className="py-14 sm:py-20 bg-gradient-to-b from-[#F8FAFC] via-[#EFF6FF]/55 to-[#FFF7ED]/45 border-y border-[#0F1E36]/8"
+        id="solution"
+      >
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div className="max-w-[620px]">
-              <p className="text-[13px] font-semibold uppercase tracking-wide text-[#C84B17] mb-2">
+              <p className="text-[13px] font-bold uppercase tracking-wide text-[#0052CC] mb-2">
                 What is inside the 5-Book AI Combo
               </p>
               <h2 className="font-display text-[1.75rem] sm:text-[2.25rem] font-medium text-[#0F1E36] leading-tight text-balance">
@@ -645,7 +744,7 @@ export function StorefrontHome({
             <button
               type="button"
               onClick={onGoBooks}
-              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#0F1E36] hover:text-[#C84B17] transition-colors self-start md:self-auto cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#0052CC] hover:text-[#EA580C] transition-colors self-start md:self-auto cursor-pointer"
             >
               <span>Browse full catalog</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -655,7 +754,7 @@ export function StorefrontHome({
           {loadingBooks ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[1, 2, 3, 4, 5].map((n) => (
-                <div key={n} className="h-[380px] rounded-2xl bg-[#F8F8F6] animate-pulse" />
+                <div key={n} className="h-[380px] rounded-2xl bg-white animate-pulse" />
               ))}
             </div>
           ) : (
@@ -669,12 +768,13 @@ export function StorefrontHome({
                     'Quick verification checklists to avoid errors',
                   ],
                 };
+                const theme = BOOK_COLOR_THEMES[book.slug] || DEFAULT_BOOK_THEME;
                 const ownedOrder = ownedByBookId[book.id];
 
                 return (
                   <article
                     key={book.id}
-                    className="bg-[#F8F8F6] border border-[#0F1E36]/8 rounded-2xl p-5 sm:p-6 flex flex-col justify-between"
+                    className={`border rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 ${theme.cardClass}`}
                   >
                     <div>
                       <div className="flex items-start gap-4 mb-5">
@@ -691,33 +791,33 @@ export function StorefrontHome({
                           />
                         </button>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[12px] font-semibold text-[#C84B17] mb-1 tabular-nums">
+                          <p className={`text-[12px] font-bold mb-1 tabular-nums ${theme.labelClass}`}>
                             Book {index + 1} of 5 &middot; {book.page_count} pages
                           </p>
                           <h3 className="text-[17px] font-semibold text-[#0F1E36] leading-snug mb-1.5">
                             <button
                               type="button"
                               onClick={() => onSelectBook(book.slug)}
-                              className="text-left hover:text-[#C84B17] transition-colors cursor-pointer"
+                              className="text-left hover:text-[#EA580C] transition-colors cursor-pointer"
                             >
                               {book.title}
                             </button>
                           </h3>
-                          <p className="text-[13.5px] text-[#526071] leading-snug">
+                          <p className="text-[13.5px] text-[#334155] leading-snug">
                             {outcome.benefit}
                           </p>
                         </div>
                       </div>
 
-                      <div className="border-t border-[#0F1E36]/8 pt-4 mb-5">
-                        <p className="text-[12px] font-semibold uppercase tracking-wide text-[#0F1E36] mb-2.5">
+                      <div className="border-t border-[#0F1E36]/10 pt-4 mb-5">
+                        <p className="text-[12px] font-bold uppercase tracking-wide text-[#0F1E36] mb-2.5">
                           What you&apos;ll learn
                         </p>
-                        <ul className="space-y-2 text-[13.5px] text-[#526071] leading-snug">
+                        <ul className="space-y-2 text-[13.5px] text-[#334155] leading-snug">
                           {outcome.bullets.map((bullet, bIdx) => (
                             <li key={bIdx} className="flex items-start gap-2">
                               <Check
-                                className="w-4 h-4 text-[#156F44] shrink-0 mt-0.5"
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${theme.checkClass}`}
                                 aria-hidden="true"
                               />
                               <span>{bullet}</span>
@@ -727,9 +827,9 @@ export function StorefrontHome({
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-[#0F1E36]/8 flex items-center justify-between gap-3 tabular-nums">
+                    <div className="pt-4 border-t border-[#0F1E36]/10 flex items-center justify-between gap-3 tabular-nums">
                       <div>
-                        <span className="text-[18px] font-semibold text-[#0F1E36]">
+                        <span className="text-[18px] font-bold text-[#0F1E36]">
                           ₹{book.discounted_price}
                         </span>
                         {book.original_price > book.discounted_price && (
@@ -737,7 +837,9 @@ export function StorefrontHome({
                             ₹{book.original_price}
                           </span>
                         )}
-                        <span className="block text-[11.5px] text-[#526071]">Included in Combo</span>
+                        <span className={`block text-[11.5px] font-semibold ${theme.labelClass}`}>
+                          Included in Combo
+                        </span>
                       </div>
 
                       {ownedOrder ? (
@@ -763,19 +865,23 @@ export function StorefrontHome({
                 );
               })}
 
-              {/* 6th Card inside 3-col Grid: Quick Nudge Into 5-Book Combo */}
-              <div className="bg-[#0F1E36] text-white rounded-2xl p-6 flex flex-col justify-between">
+              {/* 6th Card inside 3-col Grid: Vibrant Gradient 5-Book Combo Bundle */}
+              <div className="bg-gradient-to-br from-[#0A1D56] via-[#17357D] to-[#312E81] text-white rounded-2xl p-6 flex flex-col justify-between shadow-[0_20px_40px_-20px_rgba(10,29,86,0.65)]">
                 <div>
                   <div className="flex items-center justify-between gap-3 mb-3">
-                    <p className="text-[12px] font-semibold uppercase tracking-wide text-[#FF9B6A]">
+                    <p className="text-[12px] font-bold uppercase tracking-wide text-[#FF9B6A]">
                       Best Value Bundle
                     </p>
-                    <DiscountBadge originalPrice={comboMrp} discountedPrice={comboPrice} variant="gold" />
+                    <DiscountBadge
+                      originalPrice={comboMrp}
+                      discountedPrice={comboPrice}
+                      variant="gold"
+                    />
                   </div>
                   <h3 className="font-display text-[1.5rem] font-medium leading-snug mb-3">
                     Get all 5 books together for ₹{comboPrice}
                   </h3>
-                  <p className="text-[14px] text-[#CBD5E1] leading-relaxed mb-5">
+                  <p className="text-[14px] text-[#E2E8F0] leading-relaxed mb-5">
                     Why buy one guide at ₹{fiveCoreBooks[0]?.discounted_price ?? 99} when you get the entire 5-book career &amp; productivity library ({comboBook?.page_count ?? 554} pages) and save ₹{savingsVsMrp}?
                   </p>
                 </div>
@@ -784,9 +890,11 @@ export function StorefrontHome({
                   <button
                     type="button"
                     onClick={handlePrimaryComboBuy}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#C84B17] hover:bg-[#AD3E10] text-white text-[14.5px] font-semibold transition-colors cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#EA580C] to-[#FF5500] hover:from-[#C2410C] hover:to-[#EA580C] text-white text-[14.5px] font-semibold shadow-lg transition-all cursor-pointer"
                   >
-                    <span>{comboOwned ? 'Download Combo PDF' : `Buy 5-Book Combo — ₹${comboPrice}`}</span>
+                    <span>
+                      {comboOwned ? 'Download Combo PDF' : `Buy 5-Book Combo — ₹${comboPrice}`}
+                    </span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <p className="text-[12px] text-[#CBD5E1] text-center">
@@ -800,30 +908,31 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 5: PREVIEW — ToC + 3 Sample Page Previews + Free Sample PDF
+          SECTION 5: PREVIEW — Dynamic Color-Synced Tabs & Sample Pages
          ==================================================================== */}
-      <section className="py-14 sm:py-20 bg-[#F8F8F6]" id="preview">
+      <section className="py-14 sm:py-20 bg-[#FFFDF9]" id="preview">
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6">
           <div className="max-w-[660px] mb-8">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#C84B17] mb-2">
+            <p className="text-[13px] font-bold uppercase tracking-wide text-[#0F766E] mb-2">
               Look inside before you buy
             </p>
             <h2 className="font-display text-[1.75rem] sm:text-[2.25rem] font-medium text-[#0F1E36] leading-tight text-balance mb-3">
               Table of contents &amp; sample pages from each book
             </h2>
-            <p className="text-[15px] text-[#526071] leading-relaxed">
+            <p className="text-[15px] text-[#334155] leading-relaxed">
               Switch between all 5 guides below to read 3 actual sample pages—or download a free sample chapter PDF right now.
             </p>
           </div>
 
-          {/* 5-Book Interactive Tab Selector */}
+          {/* 5-Book Interactive Tab Selector (Color-Coded Per Book) */}
           <div
             role="tablist"
             aria-label="Preview each of the 5 e-books"
-            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 mb-8"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 mb-8"
           >
             {fiveCoreBooks.map((book) => {
               const previewInfo = BOOK_PREVIEWS[book.slug];
+              const tabTheme = BOOK_COLOR_THEMES[book.slug] || DEFAULT_BOOK_THEME;
               const isSelected = activePreviewBook.slug === book.slug;
               return (
                 <button
@@ -834,8 +943,8 @@ export function StorefrontHome({
                   onClick={() => setSelectedPreviewSlug(book.slug)}
                   className={`px-3.5 py-2.5 min-h-[44px] rounded-xl text-[13px] font-semibold border text-left transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-[#0F1E36] text-white border-[#0F1E36]'
-                      : 'bg-white text-[#0F1E36] border-[#0F1E36]/12 hover:border-[#0F1E36]/30'
+                      ? tabTheme.tabActiveClass
+                      : `bg-white text-[#0F1E36] border-[#0F1E36]/15 ${tabTheme.tabHoverClass}`
                   }`}
                 >
                   {previewInfo?.shortTab || book.title}
@@ -845,9 +954,9 @@ export function StorefrontHome({
           </div>
 
           {/* Active Preview Panel: ToC + Free Sample Download on Left, 3 Sample Pages on Right */}
-          <div className="bg-white border border-[#0F1E36]/10 rounded-2xl p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="bg-white border border-[#0F1E36]/12 rounded-2xl p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start shadow-[0_14px_36px_-24px_rgba(15,30,54,0.2)]">
             <div className="lg:col-span-5 min-w-0">
-              <div className="flex items-center gap-2 text-[12px] font-semibold text-[#C84B17] mb-2">
+              <div className={`flex items-center gap-2 text-[12px] font-bold mb-2 ${activePreviewTheme.labelClass}`}>
                 <BookOpen className="w-4 h-4" aria-hidden="true" />
                 <span>Table of Contents</span>
               </div>
@@ -855,7 +964,7 @@ export function StorefrontHome({
                 {activePreviewBook.title}
               </h3>
 
-              <ol className="space-y-2.5 border-y border-[#0F1E36]/8 py-4 mb-6 text-[13.5px] text-[#0F1E36]">
+              <ol className="space-y-2.5 border-y border-[#0F1E36]/10 py-4 mb-6 text-[13.5px] text-[#0F1E36]">
                 {activePreviewData.toc.map((chapter, idx) => (
                   <li key={idx} className="leading-snug">
                     {chapter}
@@ -867,7 +976,7 @@ export function StorefrontHome({
               <a
                 href={`/api/books/${encodeURIComponent(activePreviewBook.slug)}/sample`}
                 download={`${activePreviewBook.slug}-free-sample.pdf`}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-[#0F1E36] hover:bg-[#1B3154] text-white text-[14px] font-semibold transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#0A1D56] to-[#0052CC] hover:from-[#081640] hover:to-[#0040A3] text-white text-[14px] font-semibold transition-all"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>Download free sample chapter (PDF)</span>
@@ -879,30 +988,34 @@ export function StorefrontHome({
 
             {/* 3 Sample Page Previews */}
             <div className="lg:col-span-7 min-w-0">
-              <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#526071] mb-3">
+              <p className="text-[12.5px] font-bold uppercase tracking-wide text-[#526071] mb-3">
                 3 Sample Pages Inside This Book
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {activePreviewData.pages.map((sample) => (
                   <div
                     key={sample.pageNumber}
-                    className="bg-[#F8F8F6] border border-[#0F1E36]/10 rounded-xl p-4 flex flex-col justify-between"
+                    className={`border rounded-xl p-4 flex flex-col justify-between ${activePreviewTheme.previewBorderClass}`}
                   >
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#526071] pb-2 mb-2.5 border-b border-[#0F1E36]/8">
-                        <span className="text-[#C84B17]">{sample.sectionLabel}</span>
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#334155] pb-2 mb-2.5 border-b border-[#0F1E36]/10">
+                        <span className={activePreviewTheme.labelClass}>{sample.sectionLabel}</span>
                         <span className="tabular-nums">{sample.pageNumber}</span>
                       </div>
                       <h4 className="text-[14px] font-semibold text-[#0F1E36] leading-snug mb-2">
                         {sample.heading}
                       </h4>
-                      <p className="text-[12.5px] text-[#526071] leading-relaxed mb-3">
+                      <p className="text-[12.5px] text-[#334155] leading-relaxed mb-3">
                         {sample.body}
                       </p>
                     </div>
 
-                    <div className="bg-white border border-[#0F1E36]/8 rounded-lg p-2.5 text-[11.5px] text-[#0F1E36] leading-relaxed">
-                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-[#526071] mb-1">
+                    <div
+                      className={`border rounded-lg p-2.5 text-[11.5px] text-[#0F1E36] leading-relaxed ${activePreviewTheme.previewPromptClass}`}
+                    >
+                      <span
+                        className={`block text-[10px] font-bold uppercase tracking-wide mb-1 ${activePreviewTheme.labelClass}`}
+                      >
                         Included Prompt
                       </span>
                       {sample.promptSnippet}
@@ -916,27 +1029,30 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 6: COMBO OFFER — Individual vs 5-Book Combo Comparison
+          SECTION 6: COMBO OFFER — Warm Golden/Sky Comparison & Deep Gradient Hero Card
          ==================================================================== */}
-      <section className="py-14 sm:py-20 bg-white border-y border-[#0F1E36]/8" id="combo-offer">
+      <section
+        className="py-14 sm:py-20 bg-gradient-to-br from-[#FFF7ED] via-[#FFFFFF] to-[#EFF6FF] border-y border-[#0F1E36]/8"
+        id="combo-offer"
+      >
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6">
           <div className="max-w-[660px] mx-auto text-center mb-10">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#C84B17] mb-2">
+            <p className="text-[13px] font-bold uppercase tracking-wide text-[#EA580C] mb-2">
               Simple side-by-side comparison
             </p>
             <h2 className="font-display text-[1.75rem] sm:text-[2.3rem] font-medium text-[#0F1E36] leading-tight text-balance mb-3">
               Save with the 5-Book AI Combo
             </h2>
-            <p className="text-[15.5px] text-[#526071] leading-relaxed">
+            <p className="text-[15.5px] text-[#334155] leading-relaxed">
               Every book is available individually, or you can unlock all five editions together in one bundle.
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-[940px] mx-auto items-stretch">
             {/* Column A: Buying Individually */}
-            <div className="bg-[#F8F8F6] border border-[#0F1E36]/10 rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+            <div className="bg-white border border-[#0F1E36]/12 rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
               <div>
-                <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#526071] mb-2">
+                <p className="text-[12.5px] font-bold uppercase tracking-wide text-[#526071] mb-2">
                   Option 1
                 </p>
                 <h3 className="font-display text-[1.45rem] font-medium text-[#0F1E36] mb-5">
@@ -969,36 +1085,40 @@ export function StorefrontHome({
             </div>
 
             {/* Column B: Complete 5-Book Combo (Recommended) */}
-            <div className="bg-[#0F1E36] text-white rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
+            <div className="bg-gradient-to-br from-[#0A1D56] via-[#133273] to-[#1E3A8A] text-white rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-[0_24px_48px_-20px_rgba(10,29,86,0.55)]">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#FF9B6A]">
+                  <p className="text-[12.5px] font-bold uppercase tracking-wide text-[#FF9B6A]">
                     Most Popular · Best Savings
                   </p>
-                  <DiscountBadge originalPrice={comboMrp} discountedPrice={comboPrice} variant="gold" />
+                  <DiscountBadge
+                    originalPrice={comboMrp}
+                    discountedPrice={comboPrice}
+                    variant="gold"
+                  />
                 </div>
                 <h3 className="font-display text-[1.55rem] font-medium text-white mb-1.5">
                   Complete 5-Book AI Combo
                 </h3>
-                <p className="text-[12.5px] font-medium text-[#A7F3D0] mb-4 tabular-nums">
+                <p className="text-[12.5px] font-semibold text-[#6EE7B7] mb-4 tabular-nums">
                   {comboBook?.page_count ?? 554} Pages Total · Instant Digital Download
                 </p>
 
                 <ul className="space-y-3 text-[14.5px] text-[#E2E8F0] mb-6">
                   <li className="flex items-start gap-2.5">
-                    <Check className="w-4 h-4 text-[#FF9B6A] shrink-0 mt-1" aria-hidden="true" />
+                    <Check className="w-4 h-4 text-[#FBBF24] shrink-0 mt-1" aria-hidden="true" />
                     <span>All 5 practical AI &amp; career e-books in searchable PDF format</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <Check className="w-4 h-4 text-[#FF9B6A] shrink-0 mt-1" aria-hidden="true" />
+                    <Check className="w-4 h-4 text-[#FBBF24] shrink-0 mt-1" aria-hidden="true" />
                     <span>Instant download link + permanent My Library access</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <Check className="w-4 h-4 text-[#FF9B6A] shrink-0 mt-1" aria-hidden="true" />
+                    <Check className="w-4 h-4 text-[#FBBF24] shrink-0 mt-1" aria-hidden="true" />
                     <span>Works offline across Android, iPhone, iPad, Windows &amp; Mac</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <Check className="w-4 h-4 text-[#FF9B6A] shrink-0 mt-1" aria-hidden="true" />
+                    <Check className="w-4 h-4 text-[#FBBF24] shrink-0 mt-1" aria-hidden="true" />
                     <span>Backed by our 7-day no-questions money-back guarantee</span>
                   </li>
                 </ul>
@@ -1008,10 +1128,10 @@ export function StorefrontHome({
                 {/* CUSTOMIZE: Update real combo price & MRP in /admin */}
                 <div className="flex flex-wrap items-baseline justify-between gap-3 mb-4 tabular-nums">
                   <div className="flex items-baseline gap-3">
-                    <span className="text-[32px] font-bold text-white">₹{comboPrice}</span>
+                    <span className="text-[34px] font-bold text-[#FBBF24]">₹{comboPrice}</span>
                     <span className="text-[16px] text-[#CBD5E1] line-through">₹{comboMrp}</span>
                   </div>
-                  <span className="text-[13px] font-semibold text-[#A7F3D0]">
+                  <span className="text-[13px] font-semibold text-[#6EE7B7]">
                     {savingsVsOffer > 0
                       ? `Save ₹${savingsVsOffer} vs singles · Save ₹${savingsVsMrp} off MRP`
                       : `Save ₹${savingsVsMrp} off MRP`}
@@ -1021,7 +1141,7 @@ export function StorefrontHome({
                 <button
                   type="button"
                   onClick={handlePrimaryComboBuy}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 min-h-[52px] rounded-xl bg-[#C84B17] hover:bg-[#AD3E10] text-white text-[15.5px] font-semibold transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 min-h-[52px] rounded-xl bg-gradient-to-r from-[#EA580C] to-[#FF5500] hover:from-[#C2410C] hover:to-[#EA580C] text-white text-[15.5px] font-semibold shadow-lg transition-all cursor-pointer"
                 >
                   <span>
                     {comboOwned ? 'Download Your Combo PDF' : `Buy Combo Now — ₹${comboPrice}`}
@@ -1046,13 +1166,16 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 7: TESTIMONIALS — 4 Reader Result Cards
+          SECTION 7: TESTIMONIALS — 4 Vibrant Tinted Reader Result Cards
          ==================================================================== */}
       {/* CUSTOMIZE: Replace starter testimonials & photos in TESTIMONIAL_ITEMS above */}
-      <section className="py-14 sm:py-20 bg-[#F8F8F6]" id="testimonials">
+      <section
+        className="py-14 sm:py-20 bg-gradient-to-b from-[#F0F9FF]/70 to-[#FFFBEB]/55"
+        id="testimonials"
+      >
         <div className="max-w-[1120px] mx-auto px-4 sm:px-6">
           <div className="max-w-[620px] mb-10">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#C84B17] mb-2">
+            <p className="text-[13px] font-bold uppercase tracking-wide text-[#0052CC] mb-2">
               Real workplace outcomes
             </p>
             <h2 className="font-display text-[1.75rem] sm:text-[2.2rem] font-medium text-[#0F1E36] leading-tight text-balance">
@@ -1064,27 +1187,27 @@ export function StorefrontHome({
             {TESTIMONIAL_ITEMS.map((item) => (
               <article
                 key={item.name}
-                className="bg-white border border-[#0F1E36]/8 rounded-2xl p-6 flex flex-col justify-between"
+                className={`border rounded-2xl p-6 flex flex-col justify-between ${item.cardTheme}`}
               >
                 <div>
-                  <div className="flex items-center gap-1 text-[#C84B17] mb-3" aria-label="5 out of 5 stars">
+                  <div className="flex items-center gap-1 text-[#F59E0B] mb-3" aria-label="5 out of 5 stars">
                     {[1, 2, 3, 4, 5].map((s) => (
                       <Star key={s} className="w-4 h-4 fill-current" aria-hidden="true" />
                     ))}
                   </div>
-                  <p className="text-[14px] font-semibold text-[#156F44] mb-2">{item.result}</p>
+                  <p className={`text-[14px] font-bold mb-2 ${item.resultColor}`}>{item.result}</p>
                   <p className="text-[15px] text-[#0F1E36] leading-relaxed mb-6">
                     &ldquo;{item.quote}&rdquo;
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3.5 pt-4 border-t border-[#0F1E36]/8">
+                <div className="flex items-center gap-3.5 pt-4 border-t border-[#0F1E36]/10">
                   <img
                     src={item.avatar}
                     alt={`${item.name}, ${item.role}`}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className="w-11 h-11 rounded-full object-cover shrink-0 border border-[#0F1E36]/10"
+                    className={`w-12 h-12 rounded-full object-cover shrink-0 border-2 ${item.ringColor}`}
                   />
                   <div className="min-w-0">
                     <p className="text-[14.5px] font-semibold text-[#0F1E36] truncate">{item.name}</p>
@@ -1101,7 +1224,10 @@ export function StorefrontHome({
           SECTION 8: ABOUT THE AUTHOR — Portrait, Short Bio & Credibility
          ==================================================================== */}
       {/* CUSTOMIZE: Replace author image, bio, and credentials in AUTHOR_PROFILE above */}
-      <section className="py-14 sm:py-20 bg-white border-y border-[#0F1E36]/8" id="author">
+      <section
+        className="py-14 sm:py-20 bg-gradient-to-r from-[#FFFFFF] via-[#F8FAFC] to-[#FFF7ED]/70 border-y border-[#0F1E36]/8"
+        id="author"
+      >
         <div className="max-w-[960px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-center">
           <div className="md:col-span-4 max-w-[260px] mx-auto md:max-w-none w-full">
             <img
@@ -1109,26 +1235,26 @@ export function StorefrontHome({
               alt={`${AUTHOR_PROFILE.name}, ${AUTHOR_PROFILE.title}`}
               loading="lazy"
               referrerPolicy="no-referrer"
-              className="w-full aspect-square object-cover rounded-2xl border border-[#0F1E36]/10"
+              className="w-full aspect-square object-cover rounded-2xl border-2 border-[#0066FF]/20 shadow-[0_16px_36px_-18px_rgba(10,29,86,0.3)]"
             />
           </div>
 
           <div className="md:col-span-8 min-w-0">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#C84B17] mb-2">
+            <p className="text-[13px] font-bold uppercase tracking-wide text-[#EA580C] mb-2">
               About the Author
             </p>
             <h2 className="font-display text-[1.75rem] sm:text-[2.1rem] font-medium text-[#0F1E36] leading-tight mb-1.5">
               {AUTHOR_PROFILE.name}
             </h2>
-            <p className="text-[14px] font-medium text-[#526071] mb-4">{AUTHOR_PROFILE.title}</p>
-            <p className="text-[15.5px] text-[#0F1E36]/85 leading-[1.7] mb-5">
-              {AUTHOR_PROFILE.bio}
-            </p>
+            <p className="text-[14px] font-semibold text-[#0052CC] mb-4">{AUTHOR_PROFILE.title}</p>
+            <p className="text-[15.5px] text-[#334155] leading-[1.7] mb-5">{AUTHOR_PROFILE.bio}</p>
 
-            <ul className="space-y-2.5 text-[14px] text-[#526071]">
+            <ul className="space-y-2.5 text-[14px] text-[#0F1E36]">
               {AUTHOR_PROFILE.credentials.map((point, idx) => (
                 <li key={idx} className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#156F44] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="w-5 h-5 rounded-md bg-[#D1FAE5] text-[#047857] flex items-center justify-center shrink-0 mt-0.5">
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
                   <span>{point}</span>
                 </li>
               ))}
@@ -1138,27 +1264,27 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 9: GUARANTEE — 7-Day Money-Back Guarantee
+          SECTION 9: GUARANTEE — Rich Emerald & Teal 7-Day Guarantee Banner
          ==================================================================== */}
-      <section className="py-12 sm:py-16 bg-[#F8F8F6]" id="guarantee">
+      <section className="py-12 sm:py-16 bg-white" id="guarantee">
         <div className="max-w-[920px] mx-auto px-4 sm:px-6">
-          <div className="bg-white border border-[#0F1E36]/12 rounded-2xl p-6 sm:p-10 flex flex-col sm:flex-row items-start gap-6">
-            <div className="w-14 h-14 rounded-2xl bg-[#EAF7F0] text-[#156F44] flex items-center justify-center shrink-0">
+          <div className="bg-gradient-to-r from-[#065F46] via-[#047857] to-[#0F766E] text-white rounded-2xl p-6 sm:p-10 flex flex-col sm:flex-row items-start gap-6 shadow-[0_20px_40px_-20px_rgba(6,95,70,0.55)]">
+            <div className="w-14 h-14 rounded-2xl bg-white/15 text-[#A7F3D0] flex items-center justify-center shrink-0 border border-white/20">
               <ShieldCheck className="w-8 h-8" aria-hidden="true" />
             </div>
 
             <div className="min-w-0">
-              <p className="text-[12.5px] font-semibold uppercase tracking-wide text-[#156F44] mb-1">
+              <p className="text-[12.5px] font-bold uppercase tracking-wide text-[#A7F3D0] mb-1">
                 Zero-Risk Purchase
               </p>
-              <h2 className="font-display text-[1.5rem] sm:text-[1.85rem] font-medium text-[#0F1E36] leading-snug mb-2.5">
+              <h2 className="font-display text-[1.5rem] sm:text-[1.85rem] font-medium text-white leading-snug mb-2.5">
                 7-Day Money-Back Guarantee
               </h2>
-              <p className="text-[15px] text-[#526071] leading-relaxed">
+              <p className="text-[15px] text-[#ECFDF5] leading-relaxed">
                 Read the 5-Book AI Combo and try the workflows at work for a full week. If you have any trouble downloading the PDFs—or feel the guides aren&apos;t practical for your role—email{' '}
                 <a
                   href={`mailto:${settings.supportEmail}`}
-                  className="font-semibold text-[#0F1E36] underline hover:text-[#C84B17]"
+                  className="font-semibold text-[#FDE68A] underline hover:text-white"
                 >
                   {settings.supportEmail}
                 </a>{' '}
@@ -1172,11 +1298,11 @@ export function StorefrontHome({
       {/* ====================================================================
           SECTION 10: FAQ ACCORDION — Format, Delivery, Devices, Refunds, Pay, Lang
          ==================================================================== */}
-      <section className="py-14 sm:py-20 bg-white border-t border-[#0F1E36]/8" id="faq">
+      <section className="py-14 sm:py-20 bg-[#F5F7FF] border-t border-[#0F1E36]/8" id="faq">
         <div className="max-w-[780px] mx-auto px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
             <div>
-              <p className="text-[13px] font-semibold uppercase tracking-wide text-[#C84B17] mb-2">
+              <p className="text-[13px] font-bold uppercase tracking-wide text-[#0052CC] mb-2">
                 Questions answered clearly
               </p>
               <h2 className="font-display text-[1.7rem] sm:text-[2.1rem] font-medium text-[#0F1E36]">
@@ -1186,34 +1312,41 @@ export function StorefrontHome({
             <button
               type="button"
               onClick={onGoFaq}
-              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#0F1E36] hover:text-[#C84B17] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#0052CC] hover:text-[#EA580C] transition-colors cursor-pointer"
             >
               <span>All FAQs &amp; Support</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="divide-y divide-[#0F1E36]/10 border-y border-[#0F1E36]/10">
+          <div className="space-y-3">
             {homeFaqs.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.id || `${item.question}-${idx}`}>
+                <div
+                  key={item.id || `${item.question}-${idx}`}
+                  className={`rounded-xl border transition-colors ${
+                    isOpen
+                      ? 'bg-white border-[#0066FF]/30 shadow-xs'
+                      : 'bg-white/80 border-[#0F1E36]/10 hover:border-[#0066FF]/25'
+                  }`}
+                >
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full py-5 text-left flex items-center justify-between gap-4 text-[15.5px] font-semibold text-[#0F1E36] hover:text-[#C84B17] transition-colors cursor-pointer"
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 text-[15.5px] font-semibold text-[#0F1E36] hover:text-[#0052CC] transition-colors cursor-pointer"
                   >
                     <span>{item.question}</span>
                     <Plus
-                      className={`w-4 h-4 text-[#526071] shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-45 text-[#C84B17]' : ''
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-45 text-[#EA580C]' : 'text-[#0052CC]'
                       }`}
                       aria-hidden="true"
                     />
                   </button>
                   {isOpen && (
-                    <div className="pb-5 text-[14.5px] text-[#526071] leading-relaxed pr-6 whitespace-pre-line">
+                    <div className="px-5 pb-4 text-[14.5px] text-[#334155] leading-relaxed pr-8 whitespace-pre-line">
                       {item.answer}
                     </div>
                   )}
@@ -1225,23 +1358,31 @@ export function StorefrontHome({
       </section>
 
       {/* ====================================================================
-          SECTION 11: FINAL CALL TO ACTION — Repeat Combo Offer & Buy Button
+          SECTION 11: FINAL CALL TO ACTION — Bold Royal-Navy Gradient Showcase
          ==================================================================== */}
-      <section className="py-14 sm:py-20 bg-[#F8F8F6] border-t border-[#0F1E36]/8">
+      <section className="py-14 sm:py-20 bg-white border-t border-[#0F1E36]/8">
         <div className="max-w-[960px] mx-auto px-4 sm:px-6">
-          <div className="bg-[#0F1E36] text-white rounded-3xl p-7 sm:p-12 text-center">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#FF9B6A] mb-3">
+          <div className="bg-gradient-to-br from-[#0A1D56] via-[#133273] to-[#1E3A8A] text-white rounded-3xl p-7 sm:p-12 text-center shadow-[0_24px_48px_-20px_rgba(10,29,86,0.55)]">
+            <div className="flex justify-center mb-4">
+              <DiscountBadge
+                originalPrice={comboMrp}
+                discountedPrice={comboPrice}
+                variant="gold"
+              />
+            </div>
+
+            <p className="text-[13px] font-bold uppercase tracking-wide text-[#FF9B6A] mb-3">
               Start saving time this week
             </p>
             <h2 className="font-display text-[1.85rem] sm:text-[2.5rem] font-medium text-white leading-[1.15] text-balance max-w-[660px] mx-auto mb-4">
               Get all 5 AI &amp; Career PDF books in one complete bundle
             </h2>
-            <p className="text-[15.5px] text-[#CBD5E1] max-w-[540px] mx-auto mb-7">
+            <p className="text-[15.5px] text-[#E2E8F0] max-w-[540px] mx-auto mb-7">
               Excel formulas, executive slides, LinkedIn positioning, interview drills, and faster research—yours permanently for a single payment.
             </p>
 
             <div className="flex items-baseline justify-center gap-3 mb-6 tabular-nums">
-              <span className="text-[36px] font-bold text-white">₹{comboPrice}</span>
+              <span className="text-[38px] font-bold text-[#FBBF24]">₹{comboPrice}</span>
               {comboMrp > comboPrice && (
                 <span className="text-[18px] text-[#CBD5E1] line-through">₹{comboMrp}</span>
               )}
@@ -1250,7 +1391,7 @@ export function StorefrontHome({
             <button
               type="button"
               onClick={handlePrimaryComboBuy}
-              className="inline-flex items-center justify-center gap-2 px-8 py-4 min-h-[54px] rounded-xl bg-[#C84B17] hover:bg-[#AD3E10] text-white text-[16px] font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-8 py-4 min-h-[54px] rounded-xl bg-gradient-to-r from-[#EA580C] to-[#FF5500] hover:from-[#C2410C] hover:to-[#EA580C] text-white text-[16px] font-semibold shadow-lg transition-all cursor-pointer"
             >
               <span>
                 {comboOwned ? 'Download 5-Book Combo PDF' : `Buy 5-Book Combo Now — ₹${comboPrice}`}
@@ -1268,12 +1409,12 @@ export function StorefrontHome({
       {/* ====================================================================
           MOBILE STICKY BOTTOM BUY BAR (< 15% viewport height, mobile-only)
          ==================================================================== */}
-      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0F1E36] text-white border-t border-white/15 px-4 py-2.5 shadow-[0_-8px_24px_rgba(15,30,54,0.22)]">
+      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-gradient-to-r from-[#0A1D56] to-[#133273] text-white border-t border-white/15 px-4 py-2.5 shadow-[0_-8px_24px_rgba(10,29,86,0.3)]">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 tabular-nums">
             <p className="text-[11.5px] text-[#CBD5E1] truncate">5-Book AI Combo · Instant PDF</p>
             <div className="flex items-baseline gap-2">
-              <span className="text-[18px] font-bold text-white">₹{comboPrice}</span>
+              <span className="text-[18px] font-bold text-[#FBBF24]">₹{comboPrice}</span>
               {comboMrp > comboPrice && (
                 <span className="text-[12.5px] text-[#CBD5E1] line-through">₹{comboMrp}</span>
               )}
@@ -1283,7 +1424,7 @@ export function StorefrontHome({
           <button
             type="button"
             onClick={handlePrimaryComboBuy}
-            className="shrink-0 inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded-xl bg-[#C84B17] hover:bg-[#AD3E10] text-white text-[14px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            className="shrink-0 inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded-xl bg-gradient-to-r from-[#EA580C] to-[#FF5500] hover:from-[#C2410C] hover:to-[#EA580C] text-white text-[14px] font-semibold transition-all whitespace-nowrap cursor-pointer"
           >
             {comboOwned ? 'Download PDF' : 'Buy Now'}
           </button>
