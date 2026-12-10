@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, Download, Search, X } from 'lucide-react';
 import type { Book, PurchasedBook, SiteSettings } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
+import { DiscountBadge } from './DiscountBadge.tsx';
 import { StarDisplay } from './StarRating.tsx';
 
 interface BooksCatalogPageProps {
@@ -275,7 +276,7 @@ export function BooksCatalogPage({
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-baseline gap-2 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
                       <span className="text-[19px] font-semibold text-[#0F1E36]">
                         ₹{book.discounted_price}
                       </span>
@@ -283,6 +284,13 @@ export function BooksCatalogPage({
                         <span className="text-[13px] text-[#526071] line-through">
                           ₹{book.original_price}
                         </span>
+                      )}
+                      {Boolean(book.is_combo) && (
+                        <DiscountBadge
+                          originalPrice={book.original_price}
+                          discountedPrice={book.discounted_price}
+                          variant="accent"
+                        />
                       )}
                     </div>
 

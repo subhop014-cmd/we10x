@@ -148,6 +148,8 @@ export function CheckoutView({
         });
       }
 
+      // CUSTOMIZE RAZORPAY KEY: Set RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in `.env`
+      // (and optionally VITE_RAZORPAY_KEY_ID for client fallback). Never put KEY_SECRET in frontend code.
       const razorpayKeyId = orderSession.razorpayKeyId || (import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim();
       if (orderSession.gatewayMode === 'razorpay' && razorpayKeyId) {
         const loaded = await loadRazorpayScript();

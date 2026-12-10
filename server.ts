@@ -26,7 +26,7 @@ import {
   verifySandboxChallenge,
   verifySessionToken,
 } from './src/server/security.ts';
-import { COVERS_DIR, PDFS_DIR, ensureSeededStorageAndAssets } from './src/server/seedAssets.ts';
+import { COVERS_DIR, PDFS_DIR, buildSampleChapterPdf, ensureSeededStorageAndAssets } from './src/server/seedAssets.ts';
 import { getSiteSettings, saveSiteSettings } from './src/server/siteSettings.ts';
 import {
   createCodeSnippet,
@@ -391,6 +391,42 @@ async function startServer(): Promise<void> {
       purchasedOrderRef,
       userReview,
     });
+  });
+
+  app.get('/api/books/:slug/sample', (req: Request, res: Response) => {
+    const slug = String(req.params.slug || '').trim();
+    const book = db
+      .prepare(
+        `
+        SELECT slug, title, subtitle, category, description, page_count
+        FROM books
+        WHERE slug = ? AND published = 1
+        LIMIT 1
+      `
+      )
+      .get(slug) as
+      | {
+          slug: string;
+          title: string;
+          subtitle: string;
+          category: string;
+          description: string;
+          page_count: number;
+        }
+      | undefined;
+
+    if (!book) {
+      res.status(404).json({ error: 'Sample chapter not found.' });
+      return;
+    }
+
+    const pdfBuffer = buildSampleChapterPdf(book);
+    const safeFilename = (book.slug.replace(/[^a-z0-9-_]/gi, '') || 'we10x-book') + '-free-sample.pdf';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(pdfBuffer);
   });
 
   // ---------------------------------------------------------------------------

@@ -3,12 +3,12 @@ import type { SiteSettings } from '../types.ts';
 export const FALLBACK_SITE_SETTINGS: SiteSettings = {
   brandName: 'WE10X',
   supportEmail: 'support@we10x.tech',
-  heroKicker: 'WE10X Digital Editions · Instant PDF Library',
-  heroHeadline: 'Practical AI books for calmer, faster workweeks.',
+  heroKicker: '5-Book AI & Career PDF Bundle · India Edition',
+  heroHeadline: "Save 10+ hours a week at work using AI, even if you're a beginner",
   heroSubheadline:
-    'Clear, step-by-step PDF guides for working professionals, freelancers, and students in India—covering Excel, presentations, LinkedIn, interviews, and research without technical jargon.',
-  heroPrimaryCta: 'Browse E-Books',
-  heroTrustItems: ['Instant PDF download', 'One-time rupee pricing', 'Lifetime library access'],
+    'Five practical PDF guides on Excel, presentations, LinkedIn growth, interviews, and research—built for Indian professionals and students in simple English.',
+  heroPrimaryCta: 'Buy Now',
+  heroTrustItems: ['Instant PDF download', 'UPI, cards & wallets accepted', '7-day money-back guarantee'],
   catalogKicker: 'Library Catalog',
   catalogHeading: 'Choose a guide for this week',
   catalogSubtitle:
@@ -38,33 +38,39 @@ export const FALLBACK_SITE_SETTINGS: SiteSettings = {
   faqs: [
     {
       id: 'faq-1',
-      question: 'What format are WE10X e-books delivered in?',
+      question: 'What format are the WE10X e-books delivered in?',
       answer:
-        'Every book—and the 5-Book Combo—is delivered as a clean, searchable PDF formatted for comfortable reading on smartphones, tablets, and laptops.',
+        'Every book—and the 5-Book AI Combo—is delivered as a clean, searchable PDF designed for comfortable reading without squinting on small screens.',
     },
     {
       id: 'faq-2',
-      question: 'What is included in the 5-Book Combo?',
+      question: 'How does delivery work after I pay?',
       answer:
-        'It bundles five bestselling WE10X guides covering Excel formulas, presentations, LinkedIn growth, interview prep, and AI research into one single purchase.',
+        'Immediately after your payment is verified, you are shown a confirmation screen with a direct Download PDF button—plus permanent access inside My Library and an email confirmation.',
     },
     {
       id: 'faq-3',
-      question: 'How do I receive my PDF after paying?',
+      question: 'Which devices are supported?',
       answer:
-        'As soon as your payment is confirmed by the payment gateway, your order unlocks immediately inside My Library with a private PDF download button.',
+        'Your PDFs work offline on any Android phone, iPhone, iPad, Windows laptop, Mac, or e-reader that opens standard PDF files—no special app required.',
     },
     {
       id: 'faq-4',
-      question: 'Can I re-download my books later on another device?',
+      question: 'What is your refund policy?',
       answer:
-        'Yes. Sign in anytime and open My Library to re-download any purchased edition whenever you need it.',
+        'You are covered by a straightforward 7-day money-back guarantee. If you run into any download issue or feel the guides are not practical for your work, email support@we10x.tech within 7 days with your Order Reference.',
     },
     {
       id: 'faq-5',
-      question: 'Are these written for non-technical readers?',
+      question: 'What payment options are accepted?',
       answer:
-        'Yes. Every chapter is written in plain English with zero coding jargon—just clear workflows and copy-paste prompts.',
+        'All major Indian payment methods are supported via Razorpay: UPI (GPay, PhonePe, Paytm, BHIM), debit/credit cards (Visa, Mastercard, RuPay), wallets, and Netbanking.',
+    },
+    {
+      id: 'faq-6',
+      question: 'What language are the books written in?',
+      answer:
+        'Every edition is written in clear, simple English tailored for Indian professionals and students—with zero coding jargon or confusing technical terms.',
     },
   ],
   footerTagline:
@@ -102,5 +108,5 @@ export const FALLBACK_SITE_SETTINGS: SiteSettings = {
     'Review the WE10X 7-day support and refund policy for digital PDF editions and payment inquiries.',
   seoKeywords:
     'AI e-books India, ChatGPT for Excel PDF, AI career guides, WE10X 5-book combo, AI productivity books',
-  seoDefaultOgImage: '/api/covers/cover_combo_5_books.svg',
+  seoDefaultOgImage: '/og-we10x-combo.jpg',
 };

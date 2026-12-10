@@ -489,7 +489,11 @@ export default function App() {
       </main>
 
       {/* Calm, Quiet Editorial Footer */}
-      <footer className="bg-[#F1F2EE] border-t border-[#0F1E36]/8 text-[#526071] py-14 text-sm">
+      <footer
+        className={`bg-[#F1F2EE] border-t border-[#0F1E36]/8 text-[#526071] pt-14 text-sm ${
+          route.name === 'home' ? 'pb-24 md:pb-14' : 'pb-14'
+        }`}
+      >
         <div className="max-w-[1120px] mx-auto px-5 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-10 pb-10 border-b border-[#0F1E36]/8">
             <div className="md:col-span-2">
@@ -561,6 +565,17 @@ export default function App() {
                     className="hover:text-[#0F1E36] transition-colors"
                   >
                     {settings.supportEmail}
+                  </a>
+                </li>
+                <li>
+                  {/* CUSTOMIZE WHATSAPP: Replace 919999999999 with your real WhatsApp Business number */}
+                  <a
+                    href="https://wa.me/919999999999?text=Hi%20WE10X%20Support%2C%20I%20have%20a%20question%20about%20the%205-Book%20AI%20Combo."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#0F1E36] transition-colors font-medium text-[#0F1E36]"
+                  >
+                    WhatsApp Support
                   </a>
                 </li>
                 <li>

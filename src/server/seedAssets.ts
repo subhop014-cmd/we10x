@@ -315,6 +315,216 @@ export function buildDigitalBookPdf(book: {
   return Buffer.from(chunks.join(''), 'utf8');
 }
 
+export function buildSampleChapterPdf(book: {
+  slug: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  description: string;
+  page_count: number;
+}): Buffer {
+  const sampleChapters: Record<
+    string,
+    { toc: string[]; excerptTitle: string; excerptLines: string[]; promptSample: string[] }
+  > = {
+    'ai-tools-for-excel': {
+      toc: [
+        'Chapter 1: Plain-English Formulas Without Memorising Syntax (p. 4)',
+        'Chapter 2: XLOOKUP, INDEX-MATCH & Multi-Sheet Merging (p. 22)',
+        'Chapter 3: Cleaning Messy Exports, Dates & Currency Formats (p. 44)',
+        'Chapter 4: Instant Pivot Summaries & Weekly MIS Reports (p. 68)',
+        'Chapter 5: Debugging #N/A, #VALUE! & Broken References (p. 90)',
+      ],
+      excerptTitle: 'Sample Page: Writing Accurate XLOOKUP Formulas in 20 Seconds',
+      excerptLines: [
+        'Stop guessing column indices or debugging nested IF blocks by hand.',
+        'Describe your exact sheet layout in three short sentences: tab names,',
+        'matching ID column, and what value to return when a row is missing.',
+      ],
+      promptSample: [
+        'Prompt Template:',
+        '"I have Sheet1 (col A: Employee ID, col D: Gross CTC) and Sheet2 (col B: ID).',
+        'Write an Excel XLOOKUP formula for Sheet2 col E that fetches Gross CTC',
+        'from Sheet1 and returns "Pending" if the ID is missing. Explain how to drag it down."',
+      ],
+    },
+    'presentations-in-minutes-with-ai': {
+      toc: [
+        'Chapter 1: The 5-Slide Executive Storyline Framework (p. 5)',
+        'Chapter 2: Turning Raw Meeting Notes into Slide Outlines (p. 24)',
+        'Chapter 3: Tightening Cluttered Bullets into Action Titles (p. 42)',
+        'Chapter 4: Chart Callouts & Quarterly Review Decks (p. 64)',
+        'Chapter 5: Pre-Meeting Q&A Prep & Speaker Notes (p. 80)',
+      ],
+      excerptTitle: 'Sample Page: Converting Meeting Notes into a 10-Slide QBR Outline',
+      excerptLines: [
+        'Great decks lead with the takeaway in every slide title, not generic labels',
+        'like "Overview" or "Metrics". Paste your raw notes and ask AI to output',
+        '10 action-led slide titles with three crisp bullets and one visual cue each.',
+      ],
+      promptSample: [
+        'Prompt Template:',
+        '"Convert these rough notes into a 10-slide monthly review outline for leadership.',
+        'For each slide provide: (1) an insight-led headline, (2) max 3 bullets under 12 words,',
+        'and (3) what chart or table belongs on the right half of the slide."',
+      ],
+    },
+    'linkedin-growth-playbook-with-ai': {
+      toc: [
+        'Chapter 1: Recruiter-Ready Headline & About Section Positioning (p. 4)',
+        'Chapter 2: Turning Daily Work Wins into Natural LinkedIn Posts (p. 26)',
+        'Chapter 3: Authentic Hooks Without Cringe or Buzzwords (p. 48)',
+        'Chapter 4: Non-Spammy Referral & Hiring Manager DMs (p. 72)',
+        'Chapter 5: 30-Minute Weekly Consistency System (p. 88)',
+      ],
+      excerptTitle: 'Sample Page: Rewriting Your Headline So Recruiters Find You Faster',
+      excerptLines: [
+        'Most Indian professionals list only their job title. Pair your role with',
+        'the core tools you use and the measurable business outcome you support,',
+        'using keywords hiring managers actually type into LinkedIn search.',
+      ],
+      promptSample: [
+        'Prompt Template:',
+        '"Here is my current role, key skills, and 3 achievements: [paste details].',
+        'Write 5 LinkedIn headline options under 180 characters tailored for Indian recruiters.',
+        'Keep the tone direct, credible, and free of buzzwords like "visionary" or "guru"."',
+      ],
+    },
+    'interview-success-with-ai': {
+      toc: [
+        'Chapter 1: Mapping Your Resume to Any Job Description in 5 Mins (p. 5)',
+        'Chapter 2: Building Crisp STAR Stories from Real Projects (p. 28)',
+        'Chapter 3: Running Realistic AI Mock Interviews (HR & Manager) (p. 54)',
+        'Chapter 4: Handling Tricky Questions: Gaps, Switches & Failures (p. 82)',
+        'Chapter 5: Calm CTC & Joining Bonus Negotiation Scripts (p. 102)',
+      ],
+      excerptTitle: 'Sample Page: Structuring a 90-Second STAR Answer That Lands',
+      excerptLines: [
+        'Interviewers lose interest when answers ramble for four minutes on background.',
+        'Spend 20% of your answer on Situation & Task, 50% on your specific Action,',
+        'and 30% on the concrete business Result.',
+      ],
+      promptSample: [
+        'Prompt Template:',
+        '"Act as a hiring manager for [Role] at a mid-size Indian tech/services firm.',
+        'Turn my rough project notes below into a tight 90-second STAR answer,',
+        'then ask me 2 tough follow-up questions I should prepare for."',
+      ],
+    },
+    'ai-research-and-report-writing-handbook': {
+      toc: [
+        'Chapter 1: Digesting 40-Page PDFs & Policy Docs in Minutes (p. 6)',
+        'Chapter 2: Structured Competitor & Market Brief Templates (p. 32)',
+        'Chapter 3: Executive Memo Formatting for Busy Managers (p. 58)',
+        'Chapter 4: Fact-Checking Numbers & Eliminating AI Hallucinations (p. 84)',
+        'Chapter 5: Reusable Weekly Research Workflows (p. 106)',
+      ],
+      excerptTitle: 'Sample Page: Zero-Guesswork Verification Checklist for Reports',
+      excerptLines: [
+        'Never paste AI numbers or citations straight into a client document.',
+        'Force the model to quote exact page numbers or flag missing data as',
+        '"[Verify Source]" before you send any report to leadership.',
+      ],
+      promptSample: [
+        'Prompt Template:',
+        '"Read the attached report excerpt and extract: (1) top 5 takeaways, (2) key INR/percentage',
+        'figures with the exact sentence they came from, and (3) open risks.',
+        'If a figure is missing from the text, write [NOT SPECIFIED] instead of guessing."',
+      ],
+    },
+  };
+
+  const fallbackSample = {
+    toc: [
+      'Chapter 1: Core Workplace Foundations & Prompt Structure (p. 5)',
+      'Chapter 2: Step-by-Step Daily Workflows & Templates (p. 28)',
+      'Chapter 3: Real Indian Workplace Case Walkthroughs (p. 54)',
+      'Chapter 4: Quality & Accuracy Verification Checklists (p. 80)',
+    ],
+    excerptTitle: 'Sample Page: The 3-Part Outcome Prompt Formula',
+    excerptLines: [
+      'Every high-quality AI output starts with clear context, role framing,',
+      'and explicit formatting rules so you spend less time editing drafts.',
+    ],
+    promptSample: [
+      'Prompt Template:',
+      '"Act as a senior specialist. Here is my task, audience, and raw notes.',
+      'Give me a structured draft in plain English with clear action bullets."',
+    ],
+  };
+
+  const meta = sampleChapters[book.slug] || fallbackSample;
+
+  const p1 = [
+    'BT',
+    '/F2 11 Tf 56 760 Td (WE10X FREE SAMPLE CHAPTER  |  ' + escapePdfText(book.category.toUpperCase()) + ') Tj',
+    '/F2 20 Tf 0 -40 Td (' + escapePdfText(book.title) + ') Tj',
+    '/F1 11.5 Tf 0 -24 Td (' + escapePdfText(book.subtitle || 'Practical AI Guide for Indian Professionals') + ') Tj',
+    '/F2 13 Tf 0 -40 Td (Table of Contents (Full Edition: ' + book.page_count + ' Pages)) Tj',
+  ];
+  for (const ch of meta.toc) {
+    p1.push('/F1 10.5 Tf 0 -20 Td (' + escapePdfText(ch) + ') Tj');
+  }
+  p1.push('/F1 10 Tf 0 -36 Td (Unlock the complete edition or save with the 5-Book AI Combo at we10x.tech) Tj');
+  p1.push('ET');
+
+  const p2 = [
+    'BT',
+    '/F2 14 Tf 56 750 Td (' + escapePdfText(meta.excerptTitle) + ') Tj',
+  ];
+  for (const line of meta.excerptLines) {
+    p2.push('/F1 11 Tf 0 -20 Td (' + escapePdfText(line) + ') Tj');
+  }
+  p2.push('/F2 12 Tf 0 -34 Td (' + escapePdfText(meta.promptSample[0] || 'Prompt Template:') + ') Tj');
+  for (const pLine of meta.promptSample.slice(1)) {
+    p2.push('/F1 10.5 Tf 0 -18 Td (' + escapePdfText(pLine) + ') Tj');
+  }
+  p2.push('/F1 10 Tf 0 -40 Td (WE10X Sample Preview - Visit we10x.tech to download all 5 books with instant UPI checkout.) Tj');
+  p2.push('ET');
+
+  const pagesContent = [p1.join('\n'), p2.join('\n')];
+  const objects: string[] = [];
+  const pageObjIds: number[] = [];
+  let nextObjId = 5;
+  for (let i = 0; i < pagesContent.length; i++) {
+    const pageId = nextObjId++;
+    const contentId = nextObjId++;
+    pageObjIds.push(pageId);
+    const stream = pagesContent[i];
+    objects.push(`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
+    objects.push(`${contentId} 0 obj\n<< /Length ${Buffer.byteLength(stream, 'utf8')} >>\nstream\n${stream}\nendstream\nendobj\n`);
+  }
+
+  const headerObjs = [
+    `1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`,
+    `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageObjIds.length} >>\nendobj\n`,
+    `3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`,
+    `4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n`,
+  ];
+
+  const allObjs = [...headerObjs, ...objects].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+  const chunks: string[] = ['%PDF-1.4\n'];
+  const offsets: number[] = [0];
+  let bytePos = Buffer.byteLength(chunks[0], 'utf8');
+
+  for (const obj of allObjs) {
+    offsets.push(bytePos);
+    chunks.push(obj);
+    bytePos += Buffer.byteLength(obj, 'utf8');
+  }
+
+  const xrefOffset = bytePos;
+  const totalObjs = allObjs.length + 1;
+  let xref = `xref\n0 ${totalObjs}\n0000000000 65535 f \n`;
+  for (let i = 1; i < offsets.length; i++) {
+    xref += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  }
+  const trailer = `trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  chunks.push(xref, trailer);
+
+  return Buffer.from(chunks.join(''), 'utf8');
+}
+
 interface DefaultBookSeed {
   slug: string;
   title: string;

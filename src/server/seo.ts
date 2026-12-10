@@ -104,7 +104,7 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
   const siteName = settings.brandName || 'WE10X';
   const defaultOgImage = absoluteUrl(
     cleanOrigin,
-    settings.seoDefaultOgImage || '/api/covers/cover_combo_5_books.svg'
+    settings.seoDefaultOgImage || '/og-we10x-combo.jpg'
   );
 
   // Non-indexable private routes
@@ -413,6 +413,8 @@ export function injectSeoIntoHtml(baseHtml: string, pathname: string, origin: st
     `<meta property="og:description" content="${escapeHtmlAttr(seo.description)}" />`,
     `<meta property="og:url" content="${escapeHtmlAttr(seo.canonicalUrl)}" />`,
     `<meta property="og:image" content="${escapeHtmlAttr(seo.ogImage)}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(seo.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(seo.description)}" />`,

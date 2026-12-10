@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Download, FileText, ShieldCheck } from 'l
 import { trackMetaEvent } from '../lib/metaPixel.ts';
 import type { Book, PurchasedBook, SiteSettings } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
+import { DiscountBadge } from './DiscountBadge.tsx';
 
 interface ComboPageProps {
   books: Book[];
@@ -139,7 +140,7 @@ export function ComboPage({
 
           <div className="pt-6 border-t border-[#0F1E36]/8 flex flex-wrap items-center justify-between gap-5">
             <div className="tabular-nums">
-              <div className="flex items-baseline gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="text-[32px] font-semibold text-[#0F1E36]">
                   ₹{comboBook.discounted_price}
                 </span>
@@ -148,6 +149,11 @@ export function ComboPage({
                     ₹{comboBook.original_price}
                   </span>
                 )}
+                <DiscountBadge
+                  originalPrice={comboBook.original_price}
+                  discountedPrice={comboBook.discounted_price}
+                  variant="accent"
+                />
               </div>
               {savings > 0 && (
                 <p className="text-[13px] text-[#526071] mt-0.5">
