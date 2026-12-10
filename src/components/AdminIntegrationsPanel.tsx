@@ -55,7 +55,7 @@ const DEFAULT_GOOGLE_STATE: GoogleKitConfig = {
 
 const DEFAULT_META_STATE: MetaPixelAdminConfig = {
   enabled: true,
-  pixelId: '1518925760149684',
+  pixelId: '2706604473123808',
   capiEnabled: true,
   hasAccessToken: false,
   envTokenConfigured: false,
@@ -821,7 +821,7 @@ export function AdminIntegrationsPanel({
                   type="text"
                   value={metaPixel.pixelId}
                   onChange={(e) => setMetaPixel({ ...metaPixel, pixelId: e.target.value })}
-                  placeholder="1518925760149684"
+                  placeholder="2706604473123808"
                   className="w-full min-h-[42px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3 text-sm font-mono"
                 />
                 <p className="text-[11px] text-[#526071] mt-1">

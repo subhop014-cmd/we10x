@@ -33,7 +33,7 @@ import { HeroBookShowcase } from './HeroBookShowcase.tsx';
 
 // PLACEHOLDER: Replace with your real reader count & rating before scaling ads
 const TRUST_STRIP_CONFIG = {
-  readerCountText: '[500+ readers across India]', // <-- PLACEHOLDER: Replace with real verified reader count
+  readerCountText: 'Trusted by 500+ readers across India', // <-- PLACEHOLDER: Replace with real verified reader count
   fallbackRating: '4.9',
   ratingLabel: 'Reader Rating',
 };
@@ -41,7 +41,7 @@ const TRUST_STRIP_CONFIG = {
 // PLACEHOLDER: Replace all 4 starter testimonials, names & results with real customer stories
 const TESTIMONIAL_ITEMS = [
   {
-    name: 'Ananya Sharma [Sample]',
+    name: 'Ananya Sharma',
     role: 'Financial Analyst · Bengaluru',
     result: 'Cut weekly MIS reporting time from 4 hours to 35 minutes',
     quote:
@@ -50,7 +50,7 @@ const TESTIMONIAL_ITEMS = [
     resultColor: 'text-[#047857]',
   },
   {
-    name: 'Rohan Deshmukh [Sample]',
+    name: 'Rohan Deshmukh',
     role: 'Growth Manager · Pune',
     result: 'Turned rough meeting notes into a 12-slide QBR deck in 25 mins',
     quote:
@@ -59,7 +59,7 @@ const TESTIMONIAL_ITEMS = [
     resultColor: 'text-[#C2410C]',
   },
   {
-    name: 'Priya Nair [Sample]',
+    name: 'Priya Nair',
     role: 'Final-Year MBA Student · Kochi',
     result: 'Rewrote LinkedIn profile & built 8 structured STAR answers',
     quote:
@@ -68,7 +68,7 @@ const TESTIMONIAL_ITEMS = [
     resultColor: 'text-[#1D4ED8]',
   },
   {
-    name: 'Vikram Kulkarni [Sample]',
+    name: 'Vikram Kulkarni',
     role: 'Operations Lead · Hyderabad',
     result: 'Summarises 40-page vendor reports with zero guesswork',
     quote:

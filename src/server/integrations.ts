@@ -622,7 +622,7 @@ interface StoredMetaConfig {
 
 const DEFAULT_META_PIXEL: StoredMetaConfig = {
   enabled: true,
-  pixelId: '1518925760149684',
+  pixelId: '2706604473123808',
   capiEnabled: true,
   accessTokenEnc: '',
   testEventCode: '',
