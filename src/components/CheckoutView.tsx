@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, Download, Lock, ShieldCheck, Smartphone } from 'lucide-react';
-import { apiFetch } from '../lib/api.ts';
+import { AlertCircle, ArrowLeft, CheckCircle2, CreditCard, Download, Lock, Mail, ShieldCheck, Smartphone } from 'lucide-react';
+import { trackCheckoutStarted } from '../lib/analytics.ts';
+import { apiFetch, setMemoryAuthToken } from '../lib/api.ts';
 import { getBrowserCookie, trackMetaBrowserOnly } from '../lib/metaPixel.ts';
 import type { Book, User } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
-import { CustomerAuthForm } from './CustomerAuthForm.tsx';
 
 interface CheckoutViewProps {
   slug: string;
@@ -18,6 +18,7 @@ interface CheckoutViewProps {
 
 interface PendingGatewaySession {
   orderRef: string;
+  orderAccessToken: string;
   gatewayMode: 'razorpay' | 'sandbox';
   razorpayKeyId: string | null;
   gatewayOrderId: string;
@@ -83,6 +84,8 @@ export function CheckoutView({
   const [sandboxMethod, setSandboxMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
   const [verifying, setVerifying] = useState(false);
   const [confirmedOrderRef, setConfirmedOrderRef] = useState<string | null>(null);
+  const [confirmedDownloadUrl, setConfirmedDownloadUrl] = useState<string | null>(null);
+  const [confirmedEmail, setConfirmedEmail] = useState<string>('');
 
   useEffect(() => {
     if (user) {
@@ -119,9 +122,15 @@ export function CheckoutView({
 
   async function handleStartPayment(e: React.FormEvent) {
     e.preventDefault();
-    if (!book || !user) return;
+    if (!book) return;
     setCheckoutError(null);
     setSubmitting(true);
+
+    trackCheckoutStarted({
+      bookSlug: book.slug,
+      bookTitle: book.title,
+      price: book.discounted_price,
+    });
 
     try {
       const orderSession = await apiFetch<PendingGatewaySession>('/api/checkout/create-order', {
@@ -148,8 +157,11 @@ export function CheckoutView({
         });
       }
 
-      // CUSTOMIZE RAZORPAY KEY: Set RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in `.env`
-      // (and optionally VITE_RAZORPAY_KEY_ID for client fallback). Never put KEY_SECRET in frontend code.
+      // =========================================================================
+      // PLACEHOLDER — RAZORPAY CHECKOUT KEY
+      // Set RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in `.env` (server-side) and
+      // optionally VITE_RAZORPAY_KEY_ID for client fallback. NEVER expose SECRET.
+      // =========================================================================
       const razorpayKeyId = orderSession.razorpayKeyId || (import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim();
       if (orderSession.gatewayMode === 'razorpay' && razorpayKeyId) {
         const loaded = await loadRazorpayScript();
@@ -176,6 +188,10 @@ export function CheckoutView({
               const verifyRes = await apiFetch<{
                 ok: boolean;
                 orderRef: string;
+                downloadUrl?: string;
+                customerEmail?: string;
+                user?: User;
+                token?: string;
                 metaPurchase?: {
                   eventId: string;
                   value: number;
@@ -187,6 +203,7 @@ export function CheckoutView({
                 method: 'POST',
                 body: JSON.stringify({
                   orderRef: orderSession.orderRef,
+                  orderAccessToken: orderSession.orderAccessToken,
                   gatewayOrderId: response.razorpay_order_id,
                   gatewayPaymentId: response.razorpay_payment_id,
                   gatewaySignature: response.razorpay_signature,
@@ -206,7 +223,13 @@ export function CheckoutView({
                   orderId: verifyRes.orderRef,
                 });
               }
+              if (verifyRes.token && verifyRes.user) {
+                setMemoryAuthToken(verifyRes.token);
+                onAuthSuccess(verifyRes.user);
+              }
               setConfirmedOrderRef(orderSession.orderRef);
+              setConfirmedDownloadUrl(verifyRes.downloadUrl || null);
+              setConfirmedEmail(verifyRes.customerEmail || customerEmail);
               setPurchasedOrderRef(orderSession.orderRef);
               onPurchaseComplete();
             } catch (verifyErr) {
@@ -223,6 +246,7 @@ export function CheckoutView({
                 method: 'POST',
                 body: JSON.stringify({
                   orderRef: orderSession.orderRef,
+                  orderAccessToken: orderSession.orderAccessToken,
                   status: 'cancelled',
                   reason: 'Checkout modal closed before completing payment',
                 }),
@@ -238,6 +262,7 @@ export function CheckoutView({
             method: 'POST',
             body: JSON.stringify({
               orderRef: orderSession.orderRef,
+              orderAccessToken: orderSession.orderAccessToken,
               status: 'failed',
               reason,
             }),
@@ -270,6 +295,10 @@ export function CheckoutView({
       const verifyRes = await apiFetch<{
         ok: boolean;
         orderRef: string;
+        downloadUrl?: string;
+        customerEmail?: string;
+        user?: User;
+        token?: string;
         metaPurchase?: {
           eventId: string;
           value: number;
@@ -281,6 +310,7 @@ export function CheckoutView({
         method: 'POST',
         body: JSON.stringify({
           orderRef: gatewaySession.orderRef,
+          orderAccessToken: gatewaySession.orderAccessToken,
           gatewayOrderId: gatewaySession.gatewayOrderId,
           gatewayPaymentId: fakePayId,
           challengeToken: gatewaySession.challengeToken,
@@ -300,7 +330,13 @@ export function CheckoutView({
           orderId: verifyRes.orderRef,
         });
       }
+      if (verifyRes.token && verifyRes.user) {
+        setMemoryAuthToken(verifyRes.token);
+        onAuthSuccess(verifyRes.user);
+      }
       setConfirmedOrderRef(gatewaySession.orderRef);
+      setConfirmedDownloadUrl(verifyRes.downloadUrl || null);
+      setConfirmedEmail(verifyRes.customerEmail || customerEmail);
       setPurchasedOrderRef(gatewaySession.orderRef);
       setGatewaySession(null);
       onPurchaseComplete();
@@ -324,6 +360,7 @@ export function CheckoutView({
         method: 'POST',
         body: JSON.stringify({
           orderRef: gatewaySession.orderRef,
+          orderAccessToken: gatewaySession.orderAccessToken,
           status,
           reason,
         }),
@@ -364,18 +401,26 @@ export function CheckoutView({
     );
   }
 
-  // Confirmed Purchase State
+  // Confirmed Purchase Thank-You Screen with direct PDF download link & email copy notice
   if (confirmedOrderRef) {
     return (
       <div className="max-w-[640px] mx-auto px-5 py-16">
-        <div className="bg-white border border-[#0F1E36]/8 rounded-2xl p-8 text-center">
+        <div className="bg-white border border-[#0F1E36]/10 rounded-2xl p-6 sm:p-8 text-center shadow-sm">
           <div className="w-12 h-12 rounded-full bg-[#EAF7F0] text-[#156F44] flex items-center justify-center mx-auto mb-5">
             <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
           </div>
-          <h1 className="font-display text-2xl font-medium text-[#0F1E36] mb-2">Purchase Confirmed</h1>
-          <p className="text-sm text-[#526071] mb-6">
-            Payment verified for <strong>{book.title}</strong>. Your digital PDF is unlocked in My Library.
+          <h1 className="font-display text-2xl sm:text-[28px] font-medium text-[#0F1E36] mb-2">
+            Thank you! Your download is ready
+          </h1>
+          <p className="text-sm text-[#334155] mb-3">
+            Payment verified for <strong>{book.title}</strong>.
           </p>
+          {confirmedEmail && (
+            <p className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#047857] bg-[#ECFDF5] border border-[#10B981]/25 px-3 py-1.5 rounded-lg mb-6">
+              <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>We&apos;ve also emailed your download link to {confirmedEmail}</span>
+            </p>
+          )}
 
           <div className="bg-[#F8F8F6] border border-[#0F1E36]/8 rounded-xl p-4 text-left text-sm space-y-2 mb-7 tabular-nums">
             <div className="flex justify-between">
@@ -393,19 +438,29 @@ export function CheckoutView({
           </div>
 
           <div className="flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onDownloadOwned(confirmedOrderRef)}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#C84B17] hover:bg-[#AD3E10] text-white font-semibold text-sm cursor-pointer"
-            >
-              <Download className="w-4 h-4" /> Download PDF Now
-            </button>
+            {confirmedDownloadUrl ? (
+              <a
+                href={confirmedDownloadUrl}
+                download={`${book.slug}.pdf`}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C84B17] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-semibold text-sm shadow-sm cursor-pointer"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" /> Download PDF Now
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onDownloadOwned(confirmedOrderRef)}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C84B17] hover:from-[#C2410C] hover:to-[#9A3412] text-white font-semibold text-sm cursor-pointer"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" /> Download PDF Now
+              </button>
+            )}
             <button
               type="button"
               onClick={onGoLibrary}
-              className="inline-flex items-center px-6 py-3 rounded-lg bg-[#0F1E36] hover:bg-[#1B3154] text-white font-medium text-sm cursor-pointer"
+              className="inline-flex items-center px-6 py-3.5 rounded-xl bg-[#0F1E36] hover:bg-[#1B3154] text-white font-medium text-sm cursor-pointer"
             >
-              Go to My Library
+              Open My Library
             </button>
           </div>
         </div>
@@ -425,15 +480,9 @@ export function CheckoutView({
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left: Auth or Billing Form */}
+        {/* Left: Streamlined 3-Field Instant Checkout (No Account Wall) */}
         <div className="lg:col-span-7">
-          {!user ? (
-            <CustomerAuthForm
-              onSuccess={onAuthSuccess}
-              title="Step 1: Sign In or Create Your Account"
-              subtitle="Your purchased e-book will be permanently unlocked inside your WE10X My Library account."
-            />
-          ) : purchasedOrderRef ? (
+          {user && purchasedOrderRef ? (
             <div className="bg-white border border-[#0B1B3A]/12 rounded-xl p-7">
               <h2 className="text-xl font-bold text-[#0B1B3A] mb-2">You already own this e-book</h2>
               <p className="text-sm text-[#4A5568] mb-5">
@@ -457,15 +506,17 @@ export function CheckoutView({
               </div>
             </div>
           ) : (
-            <div className="bg-white border border-[#0F1E36]/8 rounded-xl p-6 sm:p-8">
-              <h1 className="font-display text-2xl font-medium text-[#0F1E36] mb-1">Complete Your Purchase</h1>
+            <div className="bg-white border border-[#0F1E36]/10 rounded-2xl p-6 sm:p-8 shadow-xs">
+              <h1 className="font-display text-2xl font-medium text-[#0F1E36] mb-1">
+                Fast Checkout — Get Instant PDF Access
+              </h1>
               <p className="text-sm text-[#526071] mb-6">
-                Confirm your details below before proceeding to the payment gateway.
+                Enter your details below to pay via UPI, GPay, PhonePe, or Cards. Your download link appears right after payment and is also emailed to you.
               </p>
 
               <form onSubmit={handleStartPayment} className="space-y-4">
                 <div>
-                  <label htmlFor="co-name" className="block text-xs font-medium text-[#0F1E36] mb-1">
+                  <label htmlFor="co-name" className="block text-xs font-semibold text-[#0F1E36] mb-1">
                     Full Name
                   </label>
                   <input
@@ -473,37 +524,41 @@ export function CheckoutView({
                     type="text"
                     required
                     minLength={2}
+                    placeholder="e.g., Priya Nair"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full min-h-[44px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
+                    className="w-full min-h-[46px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="co-email" className="block text-xs font-medium text-[#0F1E36] mb-1">
-                    Email for Receipt &amp; Library
+                  <label htmlFor="co-email" className="block text-xs font-semibold text-[#0F1E36] mb-1">
+                    Email Address (we send your PDF download link here)
                   </label>
                   <input
                     id="co-email"
                     type="email"
                     required
+                    placeholder="you@example.com"
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
-                    className="w-full min-h-[44px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
+                    className="w-full min-h-[46px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="co-phone" className="block text-xs font-medium text-[#0F1E36] mb-1">
-                    Phone Number (for UPI / Receipt)
+                  <label htmlFor="co-phone" className="block text-xs font-semibold text-[#0F1E36] mb-1">
+                    Phone Number (for UPI / order receipt)
                   </label>
                   <input
                     id="co-phone"
                     type="tel"
+                    required
+                    minLength={8}
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="+91 98XXXXXXXX"
-                    className="w-full min-h-[44px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
+                    className="w-full min-h-[46px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
                   />
                 </div>
 
@@ -517,7 +572,7 @@ export function CheckoutView({
                 <button
                   type="submit"
                   disabled={submitting || verifying}
-                  className="w-full min-h-[50px] rounded-lg bg-[#C84B17] hover:bg-[#AD3E10] disabled:opacity-60 text-white font-semibold text-[15px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[52px] rounded-xl bg-gradient-to-r from-[#EA580C] to-[#C84B17] hover:from-[#C2410C] hover:to-[#9A3412] disabled:opacity-60 text-white font-semibold text-[15.5px] shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Lock className="w-4 h-4" aria-hidden="true" />
                   <span>
@@ -525,9 +580,12 @@ export function CheckoutView({
                       ? 'Initializing Payment...'
                       : verifying
                       ? 'Verifying Payment...'
-                      : `Proceed to Pay ₹${book.discounted_price}`}
+                      : `Pay ₹${book.discounted_price} & Download Now`}
                   </span>
                 </button>
+                <p className="text-[12px] text-[#526071] text-center">
+                  Instant PDF download &bull; UPI / GPay / PhonePe / Cards &bull; 7-day refund
+                </p>
               </form>
             </div>
           )}

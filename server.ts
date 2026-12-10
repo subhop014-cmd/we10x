@@ -10,6 +10,7 @@ import { db, type BookRow, type UserRow } from './src/server/db.ts';
 import {
   clearSessionCookie,
   createDownloadToken,
+  createOrderAccessToken,
   createSandboxChallenge,
   createSessionToken,
   extractAuthToken,
@@ -21,6 +22,7 @@ import {
   setSessionCookie,
   verifyDownloadToken,
   verifyMutationOrigin,
+  verifyOrderAccessToken,
   verifyPassword,
   verifyRazorpaySignature,
   verifySandboxChallenge,
@@ -427,6 +429,43 @@ async function startServer(): Promise<void> {
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(pdfBuffer);
+  });
+
+  app.post('/api/leads/sample-chapter', (req: Request, res: Response) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const requestedSlug = String(req.body?.bookSlug || 'ai-tools-for-excel').trim();
+
+    if (!isValidEmail(email) || email.length > 160) {
+      res.status(400).json({ error: 'Please enter a valid email address to unlock your free sample chapter.' });
+      return;
+    }
+
+    const book = db
+      .prepare('SELECT slug, title FROM books WHERE slug = ? AND published = 1 LIMIT 1')
+      .get(requestedSlug) as { slug: string; title: string } | undefined;
+
+    const targetBook =
+      book ||
+      (db.prepare('SELECT slug, title FROM books WHERE published = 1 ORDER BY is_combo ASC, id ASC LIMIT 1').get() as
+        | { slug: string; title: string }
+        | undefined);
+
+    if (!targetBook) {
+      res.status(404).json({ error: 'Sample chapter is currently unavailable.' });
+      return;
+    }
+
+    db.prepare('INSERT INTO sample_leads (email, book_slug) VALUES (?, ?)').run(email, targetBook.slug);
+
+    const safeFilename =
+      (targetBook.slug.replace(/[^a-z0-9-_]/gi, '') || 'we10x-book') + '-free-sample.pdf';
+
+    res.status(201).json({
+      ok: true,
+      bookTitle: targetBook.title,
+      filename: safeFilename,
+      downloadUrl: `/api/books/${encodeURIComponent(targetBook.slug)}/sample`,
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -852,23 +891,27 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/checkout/create-order', requireAuth, async (req: AuthedRequest, res: Response) => {
-    const user = req.authUser!;
+  app.post('/api/checkout/create-order', async (req: AuthedRequest, res: Response) => {
+    const authedUser = req.authUser;
     const bookId = Number(req.body?.bookId);
-    const customerName = String(req.body?.customerName || user.name).trim();
-    const customerEmail = String(req.body?.customerEmail || user.email).trim().toLowerCase();
-    const customerPhone = String(req.body?.customerPhone || user.phone || '').trim();
+    const customerName = String(req.body?.customerName || authedUser?.name || '').trim();
+    const customerEmail = String(req.body?.customerEmail || authedUser?.email || '').trim().toLowerCase();
+    const customerPhone = String(req.body?.customerPhone || authedUser?.phone || '').trim();
 
     if (!Number.isInteger(bookId) || bookId <= 0) {
       res.status(400).json({ error: 'Invalid book selected.' });
       return;
     }
-    if (customerName.length < 2) {
+    if (customerName.length < 2 || customerName.length > 100) {
       res.status(400).json({ error: 'Please enter your full name for the order receipt.' });
       return;
     }
     if (!isValidEmail(customerEmail)) {
       res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (customerPhone.replace(/\D/g, '').length < 8) {
+      res.status(400).json({ error: 'Please enter a valid phone number for UPI / payment receipt.' });
       return;
     }
 
@@ -884,18 +927,45 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    // Duplicate purchase prevention
-    const alreadyPaid = db
-      .prepare(`SELECT order_ref FROM orders WHERE user_id = ? AND book_id = ? AND status = 'paid' LIMIT 1`)
-      .get(user.id, book.id) as { order_ref: string } | undefined;
+    // Resolve or provision customer row so guest 3-field checkout works without blocking behind a login wall
+    let orderUserId: number;
+    let isNewGuest = false;
 
-    if (alreadyPaid) {
-      res.status(409).json({
-        error: 'You already own this e-book. Open My Library to download the PDF.',
-        alreadyOwned: true,
-        orderRef: alreadyPaid.order_ref,
-      });
-      return;
+    if (authedUser) {
+      orderUserId = authedUser.id;
+      const alreadyPaid = db
+        .prepare(`SELECT order_ref FROM orders WHERE user_id = ? AND book_id = ? AND status = 'paid' LIMIT 1`)
+        .get(orderUserId, book.id) as { order_ref: string } | undefined;
+
+      if (alreadyPaid) {
+        res.status(409).json({
+          error: 'You already own this e-book. Open My Library to download the PDF.',
+          alreadyOwned: true,
+          orderRef: alreadyPaid.order_ref,
+        });
+        return;
+      }
+    } else {
+      const existingAccount = db
+        .prepare('SELECT id, status FROM users WHERE email = ?')
+        .get(customerEmail) as { id: number; status: string } | undefined;
+
+      if (existingAccount) {
+        if (existingAccount.status !== 'active') {
+          res.status(403).json({ error: 'This account is currently disabled. Contact support.' });
+          return;
+        }
+        orderUserId = existingAccount.id;
+      } else {
+        const guestPassHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+        const info = db
+          .prepare(
+            `INSERT INTO users (name, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, 'customer', 'active')`
+          )
+          .run(customerName, customerEmail, customerPhone, guestPassHash);
+        orderUserId = Number(info.lastInsertRowid);
+        isNewGuest = true;
+      }
     }
 
     const amount = book.discounted_price;
@@ -905,7 +975,8 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const orderRef = 'WE10X-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const orderRef =
+      'WE10X-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
     const gw = getGatewayMode();
     const rzp = getRazorpayClient();
 
@@ -920,7 +991,7 @@ async function startServer(): Promise<void> {
           receipt: orderRef,
           notes: {
             book_id: String(book.id),
-            user_id: String(user.id),
+            user_id: String(orderUserId),
           },
         });
         if (!rzpOrder?.id) {
@@ -943,7 +1014,7 @@ async function startServer(): Promise<void> {
       }
     } else {
       gatewayOrderId = 'gw_ord_' + crypto.randomBytes(8).toString('hex');
-      challengeToken = createSandboxChallenge(orderRef, gatewayOrderId, amount, user.id);
+      challengeToken = createSandboxChallenge(orderRef, gatewayOrderId, amount, orderUserId);
     }
 
     db.prepare(
@@ -953,8 +1024,9 @@ async function startServer(): Promise<void> {
         amount, currency, gateway, gateway_order_id, status
       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'pending')
     `
-    ).run(orderRef, user.id, book.id, customerName, customerEmail, customerPhone, amount, gw.mode, gatewayOrderId);
+    ).run(orderRef, orderUserId, book.id, customerName, customerEmail, customerPhone, amount, gw.mode, gatewayOrderId);
 
+    const orderAccessToken = createOrderAccessToken(orderRef, orderUserId, isNewGuest);
     const metaEventId = `ic_${orderRef}`;
     const metaCtx = getMetaBrowserContext(req);
     const origin = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
@@ -966,7 +1038,7 @@ async function startServer(): Promise<void> {
       userAgent: metaCtx.userAgent,
       fbp: metaCtx.fbp,
       fbc: metaCtx.fbc,
-      userId: user.id,
+      userId: orderUserId,
       email: customerEmail,
       phone: customerPhone,
       fullName: customerName,
@@ -979,6 +1051,7 @@ async function startServer(): Promise<void> {
 
     res.status(201).json({
       orderRef,
+      orderAccessToken,
       gatewayMode: gw.mode,
       razorpayKeyId: gw.razorpayKeyId,
       gatewayOrderId,
@@ -1000,9 +1073,9 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/checkout/verify-payment', requireAuth, async (req: AuthedRequest, res: Response) => {
-    const user = req.authUser!;
+  app.post('/api/checkout/verify-payment', async (req: AuthedRequest, res: Response) => {
     const orderRef = String(req.body?.orderRef || '').trim();
+    const orderAccessToken = String(req.body?.orderAccessToken || '').trim();
     const gatewayOrderId = String(req.body?.gatewayOrderId || '').trim();
     const gatewayPaymentId = String(req.body?.gatewayPaymentId || '').trim();
     const gatewaySignature = String(req.body?.gatewaySignature || '').trim();
@@ -1013,9 +1086,16 @@ async function startServer(): Promise<void> {
       return;
     }
 
+    const tokenGrant = verifyOrderAccessToken(orderAccessToken, orderRef);
+    const actorUserId = req.authUser?.id ?? tokenGrant?.userId ?? null;
+    if (!actorUserId) {
+      res.status(401).json({ error: 'Checkout session expired. Please refresh and try again.' });
+      return;
+    }
+
     const order = db
       .prepare('SELECT * FROM orders WHERE order_ref = ? AND user_id = ?')
-      .get(orderRef, user.id) as Record<string, unknown> | undefined;
+      .get(orderRef, actorUserId) as Record<string, unknown> | undefined;
 
     if (!order) {
       res.status(404).json({ error: 'Order not found.' });
@@ -1023,7 +1103,13 @@ async function startServer(): Promise<void> {
     }
 
     if (order.status === 'paid') {
-      res.json({ ok: true, alreadyPaid: true, orderRef });
+      const existingDlToken = createDownloadToken(orderRef, actorUserId, 24 * 60 * 60 * 1000);
+      res.json({
+        ok: true,
+        alreadyPaid: true,
+        orderRef,
+        downloadUrl: `/api/library/download/${encodeURIComponent(orderRef)}?token=${encodeURIComponent(existingDlToken)}`,
+      });
       return;
     }
 
@@ -1088,7 +1174,7 @@ async function startServer(): Promise<void> {
         orderRef,
         gatewayOrderId,
         order.amount as number,
-        user.id,
+        actorUserId,
         challengeToken
       );
       if (!validChallenge || !gatewayPaymentId.startsWith('pay_sbx_')) {
@@ -1101,29 +1187,24 @@ async function startServer(): Promise<void> {
       }
     }
 
-    // Also verify user doesn't already have another paid order for same book
-    const alreadyOwned = db
-      .prepare(`SELECT id FROM orders WHERE user_id = ? AND book_id = ? AND status = 'paid' AND id != ?`)
-      .get(user.id, order.book_id as number, order.id as number);
-    if (alreadyOwned) {
-      res.status(409).json({ error: 'This book is already in your library.' });
-      return;
-    }
-
     db.prepare(
       `UPDATE orders SET status = 'paid', gateway_payment_id = ?, failure_reason = NULL, paid_at = datetime('now') WHERE id = ?`
     ).run(gatewayPaymentId, order.id as number);
 
-    // Non-blocking SMTP order confirmation receipt & Meta CAPI Purchase event
+    // Non-blocking SMTP order confirmation receipt (with 24h direct download link) & Meta CAPI Purchase event
     const purchasedBook = db
       .prepare('SELECT title, slug FROM books WHERE id = ?')
       .get(order.book_id as number) as { title: string; slug: string } | undefined;
     const origin = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
     const bookTitle = purchasedBook?.title || 'WE10X Digital Edition';
     const orderAmount = Number(order.amount || 0);
-    const customerEmail = String(order.customer_email || user.email);
-    const customerName = String(order.customer_name || user.name);
-    const customerPhone = String(order.customer_phone || user.phone || '');
+    const customerEmail = String(order.customer_email || '');
+    const customerName = String(order.customer_name || 'Customer');
+    const customerPhone = String(order.customer_phone || '');
+
+    const dlToken = createDownloadToken(orderRef, actorUserId, 24 * 60 * 60 * 1000);
+    const relativeDownloadUrl = `/api/library/download/${encodeURIComponent(orderRef)}?token=${encodeURIComponent(dlToken)}`;
+    const absoluteDownloadUrl = `${origin}${relativeDownloadUrl}`;
 
     void sendOrderConfirmationEmail({
       toEmail: customerEmail,
@@ -1132,6 +1213,7 @@ async function startServer(): Promise<void> {
       bookTitle,
       amount: orderAmount,
       libraryUrl: `${origin}/library`,
+      downloadUrl: absoluteDownloadUrl,
     });
 
     const purchaseEventId = `pur_${orderRef}`;
@@ -1146,7 +1228,7 @@ async function startServer(): Promise<void> {
       userAgent: metaCtx.userAgent,
       fbp: metaCtx.fbp,
       fbc: metaCtx.fbc,
-      userId: user.id,
+      userId: actorUserId,
       email: customerEmail,
       phone: customerPhone,
       fullName: customerName,
@@ -1158,9 +1240,27 @@ async function startServer(): Promise<void> {
       orderId: orderRef,
     });
 
+    // Only auto-sign-in newly created guest accounts after payment has been genuinely verified
+    let provisionedUser: AuthUser | undefined;
+    let provisionedSessionToken: string | undefined;
+    if (!req.authUser && tokenGrant?.isNewGuest) {
+      const guestRow = db
+        .prepare('SELECT id, name, email, phone, role, status FROM users WHERE id = ?')
+        .get(actorUserId) as unknown as AuthUser | undefined;
+      if (guestRow && guestRow.role === 'customer' && guestRow.status === 'active') {
+        provisionedUser = guestRow;
+        provisionedSessionToken = createSessionToken(guestRow.id, 'customer');
+        setSessionCookie(req, res, provisionedSessionToken);
+      }
+    }
+
     res.json({
       ok: true,
       orderRef,
+      downloadUrl: relativeDownloadUrl,
+      customerEmail,
+      user: provisionedUser,
+      token: provisionedSessionToken,
       metaPurchase: {
         eventId: purchaseEventId,
         value: orderAmount,
@@ -1171,9 +1271,9 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/checkout/mark-status', requireAuth, (req: AuthedRequest, res: Response) => {
-    const user = req.authUser!;
+  app.post('/api/checkout/mark-status', (req: AuthedRequest, res: Response) => {
     const orderRef = String(req.body?.orderRef || '').trim();
+    const orderAccessToken = String(req.body?.orderAccessToken || '').trim();
     const nextStatus = String(req.body?.status || '').trim();
     const reason = String(req.body?.reason || '').trim().slice(0, 240);
 
@@ -1183,9 +1283,16 @@ async function startServer(): Promise<void> {
       return;
     }
 
+    const tokenGrant = verifyOrderAccessToken(orderAccessToken, orderRef);
+    const actorUserId = req.authUser?.id ?? tokenGrant?.userId ?? null;
+    if (!actorUserId) {
+      res.status(401).json({ error: 'Checkout authorization required.' });
+      return;
+    }
+
     const order = db
       .prepare('SELECT id, status FROM orders WHERE order_ref = ? AND user_id = ?')
-      .get(orderRef, user.id) as { id: number; status: string } | undefined;
+      .get(orderRef, actorUserId) as { id: number; status: string } | undefined;
 
     if (!order) {
       res.status(404).json({ error: 'Order not found.' });

@@ -8,8 +8,52 @@ const SESSION_SECRET = process.env.SESSION_SECRET && process.env.SESSION_SECRET.
 
 const GATEWAY_CHALLENGE_SECRET = crypto.randomBytes(32).toString('hex');
 const DOWNLOAD_TOKEN_SECRET = crypto.randomBytes(32).toString('hex');
+const ORDER_ACCESS_SECRET = crypto.randomBytes(32).toString('hex');
 
 export const SESSION_COOKIE_NAME = 'we10x_session';
+
+export function createOrderAccessToken(
+  orderRef: string,
+  userId: number,
+  isNewGuest: boolean,
+  ttlMs = 2 * 60 * 60 * 1000
+): string {
+  const exp = Date.now() + ttlMs;
+  const encoded = Buffer.from(
+    JSON.stringify({ orderRef, uid: userId, isNewGuest: Boolean(isNewGuest), exp })
+  ).toString('base64url');
+  const sig = signHmac(encoded, ORDER_ACCESS_SECRET);
+  return `${encoded}.${sig}`;
+}
+
+export function verifyOrderAccessToken(
+  token: string | undefined,
+  expectedOrderRef: string
+): { userId: number; isNewGuest: boolean } | null {
+  if (!token || typeof token !== 'string') return null;
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return null;
+  const encoded = token.slice(0, dotIdx);
+  const providedSig = token.slice(dotIdx + 1);
+  const expectedSig = signHmac(encoded, ORDER_ACCESS_SECRET);
+  const a = Buffer.from(providedSig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      orderRef: string;
+      uid: number;
+      isNewGuest?: boolean;
+      exp: number;
+    };
+    if (Date.now() > parsed.exp || parsed.orderRef !== expectedOrderRef || typeof parsed.uid !== 'number') {
+      return null;
+    }
+    return { userId: parsed.uid, isNewGuest: Boolean(parsed.isNewGuest) };
+  } catch {
+    return null;
+  }
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');

@@ -388,27 +388,34 @@ export async function sendOrderConfirmationEmail(params: {
   bookTitle: string;
   amount: number;
   libraryUrl: string;
+  downloadUrl?: string;
 }): Promise<void> {
   const cfg = getStoredSmtpConfig();
   if (!cfg.enabled || !cfg.sendOrderConfirmation) return;
+  const directDownload = params.downloadUrl || params.libraryUrl;
   try {
     const transporter = await createVerifiedTransporter(cfg);
     await transporter.sendMail({
       from: `"${cfg.fromName}" <${cfg.fromEmail || cfg.username}>`,
       replyTo: cfg.replyTo || cfg.fromEmail || cfg.username,
       to: params.toEmail,
-      subject: `Your e-book is ready: ${params.bookTitle} (${params.orderRef})`,
-      text: `Hi ${params.customerName},\n\nThank you for your purchase!\n\nOrder Reference: ${params.orderRef}\nEdition: ${params.bookTitle}\nAmount Paid: INR ${params.amount}\n\nYour PDF is unlocked inside My Library:\n${params.libraryUrl}\n\n— ${cfg.fromName}`,
+      subject: `Your WE10X e-book is ready: ${params.bookTitle} (${params.orderRef})`,
+      text: `Hi ${params.customerName},\n\nThank you for your purchase!\n\nOrder Reference: ${params.orderRef}\nEdition: ${params.bookTitle}\nAmount Paid: INR ${params.amount}\n\nDirect Download Link (valid 24 hours):\n${directDownload}\n\nPermanent My Library Access:\n${params.libraryUrl}\n\n— ${cfg.fromName}`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0F1E36;line-height:1.65;">
           <h2 style="margin:0 0 10px;">Thank you for your order, ${escapeHtml(params.customerName)}</h2>
-          <p>Your payment has been verified and your digital edition is now unlocked in <strong>My Library</strong>.</p>
+          <p>Your payment has been verified. Click the button below to download your PDF right now, or visit <strong>My Library</strong> anytime.</p>
           <div style="background:#F8F8F6;border:1px solid #E5E7EB;border-radius:10px;padding:16px;margin:18px 0;">
             <p style="margin:0 0 6px;"><strong>Edition:</strong> ${escapeHtml(params.bookTitle)}</p>
             <p style="margin:0 0 6px;"><strong>Order Reference:</strong> ${escapeHtml(params.orderRef)}</p>
             <p style="margin:0;"><strong>Amount Paid:</strong> ₹${params.amount}</p>
           </div>
-          <p><a href="${escapeHtml(params.libraryUrl)}" style="display:inline-block;background:#C84B17;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Open My Library &amp; Download PDF</a></p>
+          <p style="margin:0 0 12px;">
+            <a href="${escapeHtml(directDownload)}" style="display:inline-block;background:#C84B17;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Download Your PDF Now</a>
+          </p>
+          <p style="font-size:13px;color:#526071;">
+            Or open <a href="${escapeHtml(params.libraryUrl)}" style="color:#0052CC;font-weight:600;">My Library</a> for anytime access. Direct download link stays active for 24 hours.
+          </p>
           <p style="color:#526071;font-size:12px;margin-top:24px;">Need help? Reply directly to this email.</p>
         </div>
       `,

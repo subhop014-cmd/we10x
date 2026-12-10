@@ -38,6 +38,44 @@
       rel="stylesheet"
     />
     <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
+
+    <!-- =======================================================================
+         ANALYTICS PLACEHOLDERS: Replace G-XXXXXXXXXX & YOUR_CLARITY_ID below
+         (You can also manage GA4 from /admin -> Integrations -> Google Site Kit)
+         ======================================================================= -->
+    <!-- Google Analytics 4 (GA4) -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function gtag() {
+        window.dataLayer.push(arguments);
+      };
+      (function (gaId) {
+        if (!gaId || gaId === 'G-XXXXXXXXXX') return;
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
+        document.head.appendChild(s);
+        window.gtag('js', new Date());
+        window.gtag('config', gaId);
+      })('G-XXXXXXXXXX');
+    </script>
+
+    <!-- Microsoft Clarity -->
+    <script>
+      (function (c, l, a, r, i) {
+        c[a] =
+          c[a] ||
+          function () {
+            (c[a].q = c[a].q || []).push(arguments);
+          };
+        if (!i || i === 'YOUR_CLARITY_ID') return;
+        var t = l.createElement(r);
+        t.async = 1;
+        t.src = 'https://www.clarity.ms/tag/' + encodeURIComponent(i);
+        var y = l.getElementsByTagName(r)[0];
+        if (y && y.parentNode) y.parentNode.insertBefore(t, y);
+      })(window, document, 'clarity', 'script', 'YOUR_CLARITY_ID');
+    </script>
   </head>
   <body>
     <div id="root"></div>

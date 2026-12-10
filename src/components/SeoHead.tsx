@@ -211,6 +211,24 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
           description,
         }
       );
+      const combo = books.find((b) => Boolean(b.is_combo));
+      if (combo) {
+        jsonLd.push({
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: combo.title,
+          description: description || combo.description,
+          image: defaultOgImage,
+          brand: { '@type': 'Brand', name: siteName },
+          offers: {
+            '@type': 'Offer',
+            price: String(combo.discounted_price),
+            priceCurrency: 'INR',
+            availability: 'https://schema.org/InStock',
+            url: `${origin}/`,
+          },
+        });
+      }
     }
 
     const canonicalUrl = `${origin}${canonicalPath}`;

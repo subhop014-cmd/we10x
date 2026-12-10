@@ -362,6 +362,53 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
   }
 
   // Home Page (/)
+  const homeCombo = db
+    .prepare(
+      `SELECT title, description, discounted_price, cover_path FROM books WHERE is_combo = 1 AND published = 1 LIMIT 1`
+    )
+    .get() as
+    | { title: string; description: string; discounted_price: number; cover_path: string }
+    | undefined;
+
+  const homeJsonLd: Record<string, unknown>[] = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: siteName,
+      url: cleanOrigin,
+      email: settings.supportEmail,
+      logo: absoluteUrl(cleanOrigin, '/assets/aistudio/we10x-logo-transparent.png'),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: siteName,
+      url: cleanOrigin,
+      description: settings.seoHomeDescription,
+    },
+  ];
+
+  if (homeCombo) {
+    homeJsonLd.push({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: homeCombo.title,
+      description: settings.seoHomeDescription || homeCombo.description,
+      image: defaultOgImage,
+      brand: {
+        '@type': 'Brand',
+        name: siteName,
+      },
+      offers: {
+        '@type': 'Offer',
+        price: String(homeCombo.discounted_price),
+        priceCurrency: 'INR',
+        availability: 'https://schema.org/InStock',
+        url: `${cleanOrigin}/`,
+      },
+    });
+  }
+
   return {
     title: settings.seoHomeTitle,
     description: settings.seoHomeDescription,
@@ -371,23 +418,7 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
     ogImage: defaultOgImage,
     siteName,
     robots: 'index, follow',
-    jsonLd: [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'Organization',
-        name: siteName,
-        url: cleanOrigin,
-        email: settings.supportEmail,
-        logo: absoluteUrl(cleanOrigin, '/assets/aistudio/we10x-logo-transparent.png'),
-      },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebSite',
-        name: siteName,
-        url: cleanOrigin,
-        description: settings.seoHomeDescription,
-      },
-    ],
+    jsonLd: homeJsonLd,
   };
 }
 

@@ -73,6 +73,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       answer:
         'Every edition is written in clear, simple English tailored for Indian professionals and students—with zero coding jargon or confusing technical terms.',
     },
+    {
+      id: 'faq-7',
+      question: 'How do I get help if I face a payment or download issue?',
+      answer:
+        'Reach our support team anytime by emailing support@we10x.tech or messaging our WhatsApp support desk from the footer. Please include your Order Reference or purchase email for quick help.',
+    },
   ],
   footerTagline:
     'Calm, practical AI and career digital editions written for working professionals, freelancers, and students across India.',

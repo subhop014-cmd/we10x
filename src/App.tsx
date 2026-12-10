@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Menu, X } from 'lucide-react';
+import { trackBuyClick } from './lib/analytics.ts';
 import { apiFetch, broadcastCatalogChange, setMemoryAuthToken, subscribeCatalogChanges } from './lib/api.ts';
 import { FALLBACK_SITE_SETTINGS } from './lib/defaultSettings.ts';
 import type { Book, PublicIntegrations, PurchasedBook, SiteSettings, SnippetScope, User } from './types.ts';
@@ -392,7 +393,11 @@ export default function App() {
             settings={settings}
             ownedByBookId={ownedByBookId}
             onSelectBook={(slug) => navigate(`/book/${encodeURIComponent(slug)}`, { name: 'book', slug })}
-            onBuyBook={(slug) => navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug })}
+            onBuyBook={(slug) => {
+              const target = books.find((b) => b.slug === slug);
+              trackBuyClick({ bookSlug: slug, bookTitle: target?.title, price: target?.discounted_price, location: 'home' });
+              navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug });
+            }}
             onDownloadOwned={handleDownloadOwned}
             onGoBooks={() => navigate('/books', { name: 'books' })}
             onGoCombo={() => navigate('/combo', { name: 'combo' })}
@@ -407,7 +412,11 @@ export default function App() {
             settings={settings}
             ownedByBookId={ownedByBookId}
             onSelectBook={(slug) => navigate(`/book/${encodeURIComponent(slug)}`, { name: 'book', slug })}
-            onBuyBook={(slug) => navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug })}
+            onBuyBook={(slug) => {
+              const target = books.find((b) => b.slug === slug);
+              trackBuyClick({ bookSlug: slug, bookTitle: target?.title, price: target?.discounted_price, location: 'catalog' });
+              navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug });
+            }}
             onDownloadOwned={handleDownloadOwned}
             onGoCombo={() => navigate('/combo', { name: 'combo' })}
           />
@@ -420,7 +429,11 @@ export default function App() {
             settings={settings}
             ownedByBookId={ownedByBookId}
             onSelectBook={(slug) => navigate(`/book/${encodeURIComponent(slug)}`, { name: 'book', slug })}
-            onBuyBook={(slug) => navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug })}
+            onBuyBook={(slug) => {
+              const target = books.find((b) => b.slug === slug);
+              trackBuyClick({ bookSlug: slug, bookTitle: target?.title, price: target?.discounted_price, location: 'combo_page' });
+              navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug });
+            }}
             onDownloadOwned={handleDownloadOwned}
             onBrowseAll={() => navigate('/books', { name: 'books' })}
             onGoFaq={() => navigate('/faq', { name: 'faq' })}
@@ -450,7 +463,11 @@ export default function App() {
             user={user}
             catalogRevision={catalogRevision}
             onBack={() => navigate('/books', { name: 'books' })}
-            onBuyBook={(slug) => navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug })}
+            onBuyBook={(slug) => {
+              const target = books.find((b) => b.slug === slug);
+              trackBuyClick({ bookSlug: slug, bookTitle: target?.title, price: target?.discounted_price, location: 'book_detail' });
+              navigate(`/checkout/${encodeURIComponent(slug)}`, { name: 'checkout', slug });
+            }}
             onDownloadOwned={handleDownloadOwned}
             onGoLibrary={() => navigate('/library', { name: 'library' })}
             onReviewsChanged={handleCatalogMutated}
