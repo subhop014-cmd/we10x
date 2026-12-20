@@ -20,24 +20,6 @@ interface CoverSpec {
 }
 
 const COVER_SPECS: Record<string, CoverSpec> = {
-  'complete-5-book-ai-combo': {
-    filename: 'cover_combo_5_books.svg',
-    bg1: '#0F1E36',
-    bg2: '#1B3154',
-    accent: '#E07A4F',
-    tag: '5-BOOK COMPLETE COMBO',
-    titleLines: ['The WE10X', '5-Book AI', 'Collection'],
-    subtitle: 'Excel · Slides · LinkedIn · Interviews · Research',
-    motifSvg: `
-      <rect x="40" y="264" width="220" height="92" rx="8" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-      <rect x="54" y="280" width="32" height="58" rx="4" fill="#2A4670" stroke="rgba(255,255,255,0.2)"/>
-      <rect x="94" y="280" width="32" height="58" rx="4" fill="#355582" stroke="rgba(255,255,255,0.2)"/>
-      <rect x="134" y="280" width="32" height="58" rx="4" fill="#E07A4F"/>
-      <rect x="174" y="280" width="32" height="58" rx="4" fill="#3D608F" stroke="rgba(255,255,255,0.2)"/>
-      <rect x="214" y="280" width="32" height="58" rx="4" fill="#243C61" stroke="rgba(255,255,255,0.2)"/>
-      <text x="54" y="350" fill="rgba(255,255,255,0.72)" font-family="Georgia, serif" font-size="10.5">5 Digital Editions · 554 Pages</text>
-    `,
-  },
   'ai-tools-for-excel': {
     filename: 'cover_excel_ai.svg',
     bg1: '#11223D',
@@ -142,6 +124,81 @@ const COVER_SPECS: Record<string, CoverSpec> = {
       <rect x="200" y="274" width="34" height="72" rx="3" fill="#E9C46A"/>
     `,
   },
+  'how-to-talk-to-girls': {
+    filename: 'cover_love_talk.svg',
+    bg1: '#3D1E26',
+    bg2: '#6B3340',
+    accent: '#E8B4BC',
+    tag: 'LOVE & RELATIONSHIPS',
+    titleLines: ['How to Talk', 'to Girls'],
+    subtitle: 'Confidence & Natural Conversation',
+    motifSvg: `
+      <circle cx="150" cy="308" r="46" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+      <circle cx="172" cy="308" r="32" fill="none" stroke="#E8B4BC" stroke-width="1.5" opacity="0.8"/>
+    `,
+  },
+  'the-art-of-flirting': {
+    filename: 'cover_love_flirting.svg',
+    bg1: '#2D1A2B',
+    bg2: '#5B2A42',
+    accent: '#F0B7A4',
+    tag: 'LOVE & RELATIONSHIPS',
+    titleLines: ['The Art of', 'Flirting'],
+    subtitle: 'Playful & Respectful Communication',
+    motifSvg: `
+      <path d="M90 340 Q150 265 210 340" fill="none" stroke="#F0B7A4" stroke-width="2" opacity="0.85"/>
+      <circle cx="150" cy="296" r="6" fill="#F0B7A4"/>
+    `,
+  },
+  'understanding-love': {
+    filename: 'cover_love_understanding.svg',
+    bg1: '#2E1E21',
+    bg2: '#5D3439',
+    accent: '#E7CFC2',
+    tag: 'LOVE & RELATIONSHIPS',
+    titleLines: ['Understanding', 'Love'],
+    subtitle: 'Attraction, Trust & Connection',
+    motifSvg: `
+      <rect x="108" y="274" width="38" height="72" rx="19" fill="rgba(231,207,194,0.85)"/>
+      <rect x="154" y="288" width="38" height="58" rx="19" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.35)"/>
+    `,
+  },
+  'long-distance-love': {
+    filename: 'cover_love_distance.svg',
+    bg1: '#1E1B31',
+    bg2: '#4A2C46',
+    accent: '#E8A8B6',
+    tag: 'LOVE & RELATIONSHIPS',
+    titleLines: ['Long-Distance', 'Love'],
+    subtitle: 'Stay Strong Across Any Distance',
+    motifSvg: `
+      <circle cx="88" cy="312" r="8" fill="#E8A8B6"/>
+      <circle cx="212" cy="312" r="8" fill="#E8A8B6"/>
+      <path d="M96 312 Q150 272 204 312" fill="none" stroke="rgba(232,168,182,0.75)" stroke-width="2" stroke-dasharray="5 5"/>
+    `,
+  },
+  'first-date-confidence': {
+    filename: 'cover_love_first_date.svg',
+    bg1: '#29201F',
+    bg2: '#543A35',
+    accent: '#E8D1BE',
+    tag: 'LOVE & RELATIONSHIPS',
+    titleLines: ['First Date', 'Confidence'],
+    subtitle: 'Prepare Well & Leave a Warm Impression',
+    motifSvg: `
+      <rect x="92" y="276" width="116" height="68" rx="8" fill="none" stroke="#E8D1BE" stroke-width="1.5" opacity="0.7"/>
+      <line x1="112" y1="300" x2="188" y2="300" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>
+      <line x1="126" y1="320" x2="174" y2="320" stroke="#E8D1BE" stroke-width="1.5"/>
+    `,
+  },
+};
+
+const GENERATED_LOVE_COVERS: Record<string, { target: string; sourcePrefix: string }> = {
+  'how-to-talk-to-girls': { target: 'cover_love_talk_art.jpg', sourcePrefix: 'love_talk_cover_art_' },
+  'the-art-of-flirting': { target: 'cover_love_flirting_art.jpg', sourcePrefix: 'love_flirting_cover_art_' },
+  'understanding-love': { target: 'cover_love_understanding_art.jpg', sourcePrefix: 'love_understanding_cover_art_' },
+  'long-distance-love': { target: 'cover_love_distance_art.jpg', sourcePrefix: 'love_distance_cover_art_' },
+  'first-date-confidence': { target: 'cover_love_first_date_art.jpg', sourcePrefix: 'love_first_date_cover_art_' },
 };
 
 function escapeXml(str: string): string {
@@ -218,57 +275,57 @@ export function buildDigitalBookPdf(book: {
 }): Buffer {
   const pagesContent: string[] = [];
 
+  const isLoveBook = book.category.toLowerCase().includes('love') || book.category.toLowerCase().includes('relationship');
+
   // Page 1: Cover / Title Page
   const p1Lines = [
     'BT',
     '/F2 12 Tf 56 750 Td (WE10X DIGITAL EDITION  |  ' + escapePdfText(book.category.toUpperCase()) + ') Tj',
     '/F2 22 Tf 0 -44 Td (' + escapePdfText(book.title) + ') Tj',
-    '/F1 12 Tf 0 -28 Td (' + escapePdfText(book.subtitle || 'Practical AI Guide for Working Professionals') + ') Tj',
+    '/F1 12 Tf 0 -28 Td (' + escapePdfText(book.subtitle || (isLoveBook ? 'Practical Guide to Confidence & Meaningful Connection' : 'Practical AI Guide for Working Professionals')) + ') Tj',
     '/F1 11 Tf 0 -34 Td (About This Edition:) Tj',
   ];
   for (const line of wrapText(book.description, 78)) {
     p1Lines.push('0 -16 Td (' + escapePdfText(line) + ') Tj');
   }
   p1Lines.push('0 -30 Td (Licensed exclusively to the verified purchaser via WE10X.) Tj');
-  p1Lines.push('0 -18 Td (Full structured length: ' + book.page_count + ' reference pages & prompt templates.) Tj');
+  p1Lines.push('0 -18 Td (Full structured length: ' + book.page_count + ' practical pages & real-life examples.) Tj');
   p1Lines.push('ET');
   pagesContent.push(p1Lines.join('\n'));
 
-  if (book.is_combo) {
-    const comboLines = [
-      'BT',
-      '/F2 16 Tf 56 740 Td (Included 5 WE10X Playbooks in This Combo Edition) Tj',
-      '/F2 12 Tf 0 -32 Td (Book 1: AI Tools for Excel - Formulas Without Memorising) Tj',
-      '/F1 10.5 Tf 0 -16 Td (Plain-English XLOOKUP, Pivot tables, MIS reporting & messy sheet cleanup prompts.) Tj',
-      '/F2 12 Tf 0 -28 Td (Book 2: Presentations in Minutes with AI) Tj',
-      '/F1 10.5 Tf 0 -16 Td (Executive storyline frameworks, meeting-note to slide outlines & deck tightening.) Tj',
-      '/F2 12 Tf 0 -28 Td (Book 3: LinkedIn Growth Playbook with AI) Tj',
-      '/F1 10.5 Tf 0 -16 Td (Profile positioning, natural weekly posts & polite recruiter outreach scripts.) Tj',
-      '/F2 12 Tf 0 -28 Td (Book 4: Interview Success with AI) Tj',
-      '/F1 10.5 Tf 0 -16 Td (STAR story structuring, role-specific mock drills & CTC negotiation dialogues.) Tj',
-      '/F2 12 Tf 0 -28 Td (Book 5: AI Research and Report Writing Handbook) Tj',
-      '/F1 10.5 Tf 0 -16 Td (Long-PDF synthesis, competitor briefs, executive memos & verification checklists.) Tj',
-      'ET',
-    ];
-    pagesContent.push(comboLines.join('\n'));
-  }
-
-  // Core Workflow + Copy-Paste Prompt Playbook
-  const p2Lines = [
-    'BT',
-    '/F2 16 Tf 56 740 Td (Core Workflow & Copy-Paste Prompts) Tj',
-    '/F1 11 Tf 0 -26 Td (1. Define the Outcome Clearly) Tj',
-    '0 -16 Td (Start every AI prompt with your role, your target audience, and the exact output format.) Tj',
-    '0 -28 Td (2. Reusable Prompt Template:) Tj',
-    '/F2 10 Tf 0 -18 Td ("Act as an experienced specialist in ' + escapePdfText(book.category) + '. I need to complete:) Tj',
-    '0 -15 Td ([Insert your specific task]. Here is my context: [paste raw notes or columns].) Tj',
-    '0 -15 Td (Provide a step-by-step output I can use immediately without technical jargon.") Tj',
-    '/F1 11 Tf 0 -30 Td (3. Verification Checklist Before Sending) Tj',
-    '0 -16 Td (- Verify numbers, rupee amounts, and dates against your source file.) Tj',
-    '0 -16 Td (- Adapt tone so it sounds natural and concise for workplace communication.) Tj',
-    '0 -16 Td (- Save working prompts in your personal team cheat sheet for repeat tasks.) Tj',
-    'ET',
-  ];
+  // Page 2: Tailored Core Framework
+  const p2Lines = isLoveBook
+    ? [
+        'BT',
+        '/F2 16 Tf 56 740 Td (Core Communication & Confidence Principles) Tj',
+        '/F1 11 Tf 0 -26 Td (1. Be Calm, Genuine, and Present) Tj',
+        '0 -16 Td (Real confidence comes from relaxing into the moment and listening closely,) Tj',
+        '0 -16 Td (not from memorizing scripted lines or trying to impress too hard.) Tj',
+        '0 -28 Td (2. Lead With Curiosity & Respect) Tj',
+        '0 -16 Td (- Ask simple open questions tied to what you both share in the moment.) Tj',
+        '0 -16 Td (- Notice comfort, tone, and body language - respectful space builds trust.) Tj',
+        '0 -16 Td (- Keep humor light, warm, and never at the other person\'s expense.) Tj',
+        '0 -30 Td (3. Reflection Checklist Before You Reach Out or Meet) Tj',
+        '0 -16 Td (- Am I communicating clearly and honestly about what I feel?) Tj',
+        '0 -16 Td (- Am I giving space for a relaxed two-way conversation?) Tj',
+        '0 -16 Td (- Am I showing up consistently in small everyday moments?) Tj',
+        'ET',
+      ]
+    : [
+        'BT',
+        '/F2 16 Tf 56 740 Td (Core Workflow & Copy-Paste Prompts) Tj',
+        '/F1 11 Tf 0 -26 Td (1. Define the Outcome Clearly) Tj',
+        '0 -16 Td (Start every AI prompt with your role, your target audience, and the exact output format.) Tj',
+        '0 -28 Td (2. Reusable Prompt Template:) Tj',
+        '/F2 10 Tf 0 -18 Td ("Act as an experienced specialist in ' + escapePdfText(book.category) + '. I need to complete:) Tj',
+        '0 -15 Td ([Insert your specific task]. Here is my context: [paste raw notes or columns].) Tj',
+        '0 -15 Td (Provide a step-by-step output I can use immediately without technical jargon.") Tj',
+        '/F1 11 Tf 0 -30 Td (3. Verification Checklist Before Sending) Tj',
+        '0 -16 Td (- Verify numbers, rupee amounts, and dates against your source file.) Tj',
+        '0 -16 Td (- Adapt tone so it sounds natural and concise for workplace communication.) Tj',
+        '0 -16 Td (- Save working prompts in your personal team cheat sheet for repeat tasks.) Tj',
+        'ET',
+      ];
   pagesContent.push(p2Lines.join('\n'));
 
   // Assemble clean valid PDF 1.4
@@ -432,26 +489,153 @@ export function buildSampleChapterPdf(book: {
         'If a figure is missing from the text, write [NOT SPECIFIED] instead of guessing."',
       ],
     },
+    'how-to-talk-to-girls': {
+      toc: [
+        'Chapter 1: Staying Calm & Grounded Before You Say Hello (p. 4)',
+        'Chapter 2: Natural Conversation Openers Anywhere (p. 24)',
+        'Chapter 3: Moving Smoothly Past Small Talk (p. 48)',
+        'Chapter 4: Active Listening & Confident Body Language (p. 72)',
+        'Chapter 5: Reading Comfort Levels & Respectful Space (p. 92)',
+      ],
+      excerptTitle: 'Sample Page: Starting a Conversation Without Scripted Lines',
+      excerptLines: [
+        'The easiest conversations begin with something you both genuinely notice',
+        'in the moment. Keep your voice relaxed, smile naturally, and ask one',
+        'simple open question instead of trying to sound overly rehearsed.',
+      ],
+      promptSample: [
+        'Quick Practice Checklist:',
+        '- Make a relaxed observation about the place, event, or shared context.',
+        '- Listen closely to the answer and respond to a detail she mentioned.',
+        '- Pay attention to comfort and tone - graceful warmth always stands out.',
+      ],
+    },
+    'the-art-of-flirting': {
+      toc: [
+        'Chapter 1: What Makes Playful Energy Feel Safe & Warm (p. 4)',
+        'Chapter 2: Sincere Compliments That Actually Stand Out (p. 24)',
+        'Chapter 3: Light Banter & Teasing Without Crossing Lines (p. 46)',
+        'Chapter 4: Building Chemistry Over Text Naturally (p. 68)',
+        'Chapter 5: Eye Contact, Timing & Reading the Room (p. 86)',
+      ],
+      excerptTitle: 'Sample Page: Giving a Compliment That Feels Genuine',
+      excerptLines: [
+        'Skip generic lines anyone could say. Notice something intentional -',
+        'her sense of humor, energy, style choice, or perspective - and say it',
+        'simply without expecting anything in return.',
+      ],
+      promptSample: [
+        'Respectful Flirting Rule:',
+        '- Keep humor light, playful, and never at the other person\'s expense.',
+        '- Match her energy and pace so both of you feel comfortable.',
+        '- A relaxed pause and genuine smile say more than ten clever lines.',
+      ],
+    },
+    'understanding-love': {
+      toc: [
+        'Chapter 1: How Attraction Turns Into Emotional Safety (p. 6)',
+        'Chapter 2: Everyday Trust Without Guessing or Insecurity (p. 30)',
+        'Chapter 3: Speaking Your Feelings Calmly & Clearly (p. 56)',
+        'Chapter 4: Handling Disagreements Without Hurting Each Other (p. 82)',
+        'Chapter 5: Healthy Boundaries That Build Lasting Care (p. 104)',
+      ],
+      excerptTitle: 'Sample Page: Why Consistency Builds Deeper Trust Than Grand Gestures',
+      excerptLines: [
+        'Lasting love rarely comes from one dramatic moment. It grows from',
+        'keeping small promises, listening without rushing to fix everything,',
+        'and staying respectful even when you disagree.',
+      ],
+      promptSample: [
+        'Relationship Reflection Check:',
+        '- Do I express appreciation clearly during ordinary weekdays?',
+        '- When something bothers me, do I speak calmly instead of shutting down?',
+        '- Are we both making room for honest, judgment-free conversations?',
+      ],
+    },
+    'long-distance-love': {
+      toc: [
+        'Chapter 1: Setting Communication Rhythms That Fit Both Schedules (p. 4)',
+        'Chapter 2: Meaningful Video Calls Beyond "How Was Your Day?" (p. 28)',
+        'Chapter 3: Stopping Text Misunderstandings & Overthinking (p. 52)',
+        'Chapter 4: Keeping Trust & Warmth Across Different Cities (p. 76)',
+        'Chapter 5: Planning Visits & A Clear Shared Future (p. 96)',
+      ],
+      excerptTitle: 'Sample Page: Fixing Misunderstandings Before They Grow Over Text',
+      excerptLines: [
+        'Short text messages hide tone and warmth. When a sensitive topic comes up,',
+        'pause the long typing thread and switch to a quick voice note or calm',
+        'five-minute call so you hear each other clearly.',
+      ],
+      promptSample: [
+        'Weekly Distance Habit:',
+        '- Pick one unhurried weekly call to talk about life, not just logistics.',
+        '- Share small photo moments from your ordinary day to stay connected.',
+        '- Always keep one realistic next visit or milestone on the calendar.',
+      ],
+    },
+    'first-date-confidence': {
+      toc: [
+        'Chapter 1: Picking a Comfortable Spot & Simple Outfit (p. 4)',
+        'Chapter 2: Calming Pre-Date Nerves in 10 Minutes (p. 22)',
+        'Chapter 3: Easy Conversation Topics That Flow Naturally (p. 44)',
+        'Chapter 4: Polite Etiquette & Leaving a Warm Impression (p. 66)',
+        'Chapter 5: Natural Follow-Up Texts After the Date (p. 84)',
+      ],
+      excerptTitle: 'Sample Page: Turning First-Date Nerves Into Calm Curiosity',
+      excerptLines: [
+        'Instead of worrying "Will she like me?", shift your focus to a simpler,',
+        'calmer question: "Do we enjoy talking together?" That mindset removes',
+        'pressure instantly and helps your real personality shine.',
+      ],
+      promptSample: [
+        'Before You Head Out:',
+        '- Arrive 5 minutes early so you feel settled and unhurried.',
+        '- Put your phone face down on silent and stay fully present.',
+        '- End with a clear, warm thank-you and a simple honest follow-up text.',
+      ],
+    },
   };
 
-  const fallbackSample = {
-    toc: [
-      'Chapter 1: Core Workplace Foundations & Prompt Structure (p. 5)',
-      'Chapter 2: Step-by-Step Daily Workflows & Templates (p. 28)',
-      'Chapter 3: Real Indian Workplace Case Walkthroughs (p. 54)',
-      'Chapter 4: Quality & Accuracy Verification Checklists (p. 80)',
-    ],
-    excerptTitle: 'Sample Page: The 3-Part Outcome Prompt Formula',
-    excerptLines: [
-      'Every high-quality AI output starts with clear context, role framing,',
-      'and explicit formatting rules so you spend less time editing drafts.',
-    ],
-    promptSample: [
-      'Prompt Template:',
-      '"Act as a senior specialist. Here is my task, audience, and raw notes.',
-      'Give me a structured draft in plain English with clear action bullets."',
-    ],
-  };
+  const isLoveSample =
+    book.category.toLowerCase().includes('love') || book.category.toLowerCase().includes('relationship');
+
+  const fallbackSample = isLoveSample
+    ? {
+        toc: [
+          'Chapter 1: Calm Confidence & Respectful Communication (p. 5)',
+          'Chapter 2: Starting Natural Conversations With Ease (p. 28)',
+          'Chapter 3: Building Trust & Emotional Connection (p. 54)',
+          'Chapter 4: Practical Reflection Checklists (p. 80)',
+        ],
+        excerptTitle: 'Sample Page: Calm, Genuine Connection',
+        excerptLines: [
+          'Real confidence comes from staying relaxed, curious, and respectful -',
+          'never from memorizing awkward scripts or pretending to be someone else.',
+        ],
+        promptSample: [
+          'Key Takeaway:',
+          '- Listen closely and speak clearly about what matters to you.',
+          '- Give both people comfortable space for an easy two-way conversation.',
+        ],
+      }
+    : {
+        toc: [
+          'Chapter 1: Core Workplace Foundations & Prompt Structure (p. 5)',
+          'Chapter 2: Step-by-Step Daily Workflows & Templates (p. 28)',
+          'Chapter 3: Real Indian Workplace Case Walkthroughs (p. 54)',
+          'Chapter 4: Quality & Accuracy Verification Checklists (p. 80)',
+        ],
+        excerptTitle: 'Sample Page: The 3-Part Outcome Prompt Formula',
+        excerptLines: [
+          'Every high-quality AI output starts with clear context, role framing,',
+          'and explicit formatting rules so you spend less time editing drafts.',
+        ],
+        promptSample: [
+          'Prompt Template:',
+          '"Act as a senior specialist. Here is my task, audience, and raw notes.',
+          'Give me a structured draft in plain English with clear action bullets."',
+        ],
+      };
 
   const meta = sampleChapters[book.slug] || fallbackSample;
 
@@ -459,13 +643,13 @@ export function buildSampleChapterPdf(book: {
     'BT',
     '/F2 11 Tf 56 760 Td (WE10X FREE SAMPLE CHAPTER  |  ' + escapePdfText(book.category.toUpperCase()) + ') Tj',
     '/F2 20 Tf 0 -40 Td (' + escapePdfText(book.title) + ') Tj',
-    '/F1 11.5 Tf 0 -24 Td (' + escapePdfText(book.subtitle || 'Practical AI Guide for Indian Professionals') + ') Tj',
+    '/F1 11.5 Tf 0 -24 Td (' + escapePdfText(book.subtitle || (isLoveSample ? 'Practical Guide to Confidence & Meaningful Connection' : 'Practical AI Guide for Indian Professionals')) + ') Tj',
     '/F2 13 Tf 0 -40 Td (Table of Contents (Full Edition: ' + book.page_count + ' Pages)) Tj',
   ];
   for (const ch of meta.toc) {
     p1.push('/F1 10.5 Tf 0 -20 Td (' + escapePdfText(ch) + ') Tj');
   }
-  p1.push('/F1 10 Tf 0 -36 Td (Unlock the complete edition or save with the 5-Book AI Combo at we10x.tech) Tj');
+  p1.push('/F1 10 Tf 0 -36 Td (Unlock the complete edition at we10x.tech) Tj');
   p1.push('ET');
 
   const p2 = [
@@ -479,7 +663,7 @@ export function buildSampleChapterPdf(book: {
   for (const pLine of meta.promptSample.slice(1)) {
     p2.push('/F1 10.5 Tf 0 -18 Td (' + escapePdfText(pLine) + ') Tj');
   }
-  p2.push('/F1 10 Tf 0 -40 Td (WE10X Sample Preview - Visit we10x.tech to download all 5 books with instant UPI checkout.) Tj');
+  p2.push('/F1 10 Tf 0 -40 Td (WE10X Sample Preview - Visit we10x.tech for instant digital access after payment.) Tj');
   p2.push('ET');
 
   const pagesContent = [p1.join('\n'), p2.join('\n')];
@@ -530,6 +714,7 @@ interface DefaultBookSeed {
   title: string;
   subtitle: string;
   description: string;
+  highlights?: string;
   category: string;
   original_price: number;
   discounted_price: number;
@@ -538,22 +723,7 @@ interface DefaultBookSeed {
   is_combo: number;
 }
 
-const COMBO_BOOK_SEED: DefaultBookSeed = {
-  slug: 'complete-5-book-ai-combo',
-  title: 'Complete 5-Book AI & Career Combo',
-  subtitle: 'All five core WE10X playbooks in one calm, searchable digital bundle',
-  description:
-    'Get five bestselling WE10X digital guides together in one complete edition:\n1. AI Tools for Excel: Formulas Without Memorising\n2. Presentations in Minutes with AI\n3. LinkedIn Growth Playbook with AI\n4. Interview Success with AI\n5. AI Research and Report Writing Handbook\n\nBuilt for Indian working professionals, freelancers, and students who want practical prompts and step-by-step workplace workflows at a single bundle price.',
-  category: 'Combo Bundle',
-  original_price: 2495,
-  discounted_price: 449,
-  page_count: 554,
-  is_bestseller: 1,
-  is_combo: 1,
-};
-
 const DEFAULT_BOOKS: DefaultBookSeed[] = [
-  COMBO_BOOK_SEED,
   {
     slug: 'ai-tools-for-excel',
     title: 'AI Tools for Excel: Formulas Without Memorising',
@@ -632,6 +802,82 @@ const DEFAULT_BOOKS: DefaultBookSeed[] = [
     is_bestseller: 0,
     is_combo: 0,
   },
+  // Love & Relationships Collection (kept separate from AI Books)
+  {
+    slug: 'how-to-talk-to-girls',
+    title: 'How to Talk to Girls',
+    subtitle: 'Build confidence and start conversations naturally.',
+    description:
+      'Stop overthinking what to say first. This practical, respectful guide teaches you how to stay calm, read social cues, start natural conversations anywhere, keep things flowing past small talk, and speak with genuine confidence—without awkward scripts or fake lines.',
+    highlights:
+      'Build real everyday confidence before you say hello\nNatural openers for college, cafes, and social events\nHow to listen actively and avoid awkward silences\nReading comfort levels and body language respectfully',
+    category: 'Love & Relationships',
+    original_price: 499,
+    discounted_price: 99,
+    page_count: 108,
+    is_bestseller: 1,
+    is_combo: 0,
+  },
+  {
+    slug: 'the-art-of-flirting',
+    title: 'The Art of Flirting',
+    subtitle: 'Learn playful and respectful communication.',
+    description:
+      'Good flirting feels light, warm, and comfortable for both people. Learn how to give sincere compliments, use playful banter naturally, hold confident eye contact, create chemistry over text, and always stay respectful and grounded.',
+    highlights:
+      'Playful banter techniques that never feel forced\nHow to give genuine compliments that stand out\nWarm texting tips to keep spark alive between meetings\nClear boundaries for respectful, comfortable flirting',
+    category: 'Love & Relationships',
+    original_price: 499,
+    discounted_price: 99,
+    page_count: 102,
+    is_bestseller: 1,
+    is_combo: 0,
+  },
+  {
+    slug: 'understanding-love',
+    title: 'Understanding Love',
+    subtitle: 'Learn attraction, trust and emotional connection.',
+    description:
+      'Move beyond surface attraction and understand what makes relationships truly last. This easy-to-read guide breaks down emotional safety, building deep trust, communicating feelings calmly during disagreements, and nurturing lasting care.',
+    highlights:
+      'How real attraction grows into deep emotional connection\nBuilding everyday trust without insecurity or guessing\nSimple ways to handle disagreements calmly\nHealthy boundaries that protect both partners',
+    category: 'Love & Relationships',
+    original_price: 499,
+    discounted_price: 99,
+    page_count: 124,
+    is_bestseller: 1,
+    is_combo: 0,
+  },
+  {
+    slug: 'long-distance-love',
+    title: 'Long-Distance Love',
+    subtitle: 'Keep relationships strong across distances.',
+    description:
+      'Distance tests communication, patience, and trust—but with the right habits it can bring two people closer. Discover practical routines for meaningful video calls, overcoming overthinking, planning memorable visits, and building a clear shared future.',
+    highlights:
+      'Weekly call & messaging habits that keep you close\nHandling misunderstandings over text before they grow\nRebuilding reassurance and trust across different cities\nMaking visits and future plans stress-free',
+    category: 'Love & Relationships',
+    original_price: 499,
+    discounted_price: 99,
+    page_count: 112,
+    is_bestseller: 0,
+    is_combo: 0,
+  },
+  {
+    slug: 'first-date-confidence',
+    title: 'First Date Confidence',
+    subtitle: 'Prepare for dates and make a good impression.',
+    description:
+      'Walk into your first date feeling relaxed, prepared, and genuinely yourself. Covers picking a comfortable venue, simple dressing tips, calming pre-date nerves, fun conversation topics, polite etiquette, and natural follow-up texts afterward.',
+    highlights:
+      'Choosing the right date spot and simple outfit\nQuick habits to calm nerves before you arrive\nEasy conversation topics that build instant comfort\nNatural follow-up messages after a great first date',
+    category: 'Love & Relationships',
+    original_price: 499,
+    discounted_price: 99,
+    page_count: 98,
+    is_bestseller: 0,
+    is_combo: 0,
+  },
 ];
 
 export function ensureSeededStorageAndAssets(): void {
@@ -641,20 +887,51 @@ export function ensureSeededStorageAndAssets(): void {
   const insertStmt = db.prepare(
     `
     INSERT INTO books (
-      slug, title, subtitle, description, category,
+      slug, title, subtitle, description, highlights, category,
       original_price, discounted_price, page_count, cover_path, published, is_bestseller, is_combo
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', 1, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 1, ?, ?)
   `
   );
 
-  const countRow = db.prepare('SELECT COUNT(*) AS count FROM books').get() as { count: number } | undefined;
-  if (!countRow || countRow.count === 0) {
-    for (const item of DEFAULT_BOOKS) {
+  // Remove legacy 5-book combo records safely without deleting historical customer orders
+  const legacyCombos = db
+    .prepare(`SELECT id, cover_path, pdf_filename FROM books WHERE is_combo = 1 OR slug = 'complete-5-book-ai-combo'`)
+    .all() as unknown as Array<{ id: number; cover_path: string; pdf_filename: string | null }>;
+  for (const comboRow of legacyCombos) {
+    const orderRefCount = db
+      .prepare('SELECT COUNT(*) AS count FROM orders WHERE book_id = ?')
+      .get(comboRow.id) as { count: number };
+    if (orderRefCount.count === 0) {
+      db.prepare('DELETE FROM books WHERE id = ?').run(comboRow.id);
+      if (comboRow.cover_path && comboRow.cover_path.startsWith('/api/covers/')) {
+        const covFile = path.join(COVERS_DIR, path.basename(comboRow.cover_path));
+        if (fs.existsSync(covFile)) {
+          try { fs.unlinkSync(covFile); } catch { /* ignore */ }
+        }
+      }
+      if (comboRow.pdf_filename) {
+        const pdfPath = path.join(PDFS_DIR, path.basename(comboRow.pdf_filename));
+        if (fs.existsSync(pdfPath)) {
+          try { fs.unlinkSync(pdfPath); } catch { /* ignore */ }
+        }
+      }
+    } else {
+      db.prepare("UPDATE books SET published = 0, is_combo = 1, updated_at = datetime('now') WHERE id = ?").run(comboRow.id);
+    }
+  }
+
+  // Ensure every default book slug exists (preserving existing rows & admin edits)
+  const existingSlugs = new Set<string>(
+    (db.prepare('SELECT slug FROM books').all() as Array<{ slug: string }>).map((r) => r.slug)
+  );
+  for (const item of DEFAULT_BOOKS) {
+    if (!existingSlugs.has(item.slug)) {
       insertStmt.run(
         item.slug,
         item.title,
         item.subtitle,
         item.description,
+        item.highlights || '',
         item.category,
         item.original_price,
         item.discounted_price,
@@ -663,55 +940,60 @@ export function ensureSeededStorageAndAssets(): void {
         item.is_combo
       );
     }
-  } else {
-    // Ensure the 5-Book Combo at ₹449 exists when upgrading an existing database
-    const existingCombo = db.prepare('SELECT id FROM books WHERE is_combo = 1 OR slug = ? LIMIT 1').get(COMBO_BOOK_SEED.slug);
-    if (!existingCombo) {
-      insertStmt.run(
-        COMBO_BOOK_SEED.slug,
-        COMBO_BOOK_SEED.title,
-        COMBO_BOOK_SEED.subtitle,
-        COMBO_BOOK_SEED.description,
-        COMBO_BOOK_SEED.category,
-        COMBO_BOOK_SEED.original_price,
-        COMBO_BOOK_SEED.discounted_price,
-        COMBO_BOOK_SEED.page_count,
-        COMBO_BOOK_SEED.is_bestseller,
-        COMBO_BOOK_SEED.is_combo
-      );
-      db.prepare(
-        `UPDATE books SET is_bestseller = 1 WHERE slug IN ('ai-tools-for-excel', 'linkedin-growth-playbook-with-ai', 'interview-success-with-ai')`
-      ).run();
+  }
+
+  // Ensure generated editorial JPEG art for Love & Relationships covers is synced to storage/covers
+  const assetsImgDir = path.resolve(process.cwd(), 'src', 'assets', 'images');
+  const assetFiles = fs.existsSync(assetsImgDir) ? fs.readdirSync(assetsImgDir) : [];
+  for (const loveMeta of Object.values(GENERATED_LOVE_COVERS)) {
+    const destPath = path.join(COVERS_DIR, loveMeta.target);
+    if (!fs.existsSync(destPath)) {
+      const match = assetFiles.find((f) => f.startsWith(loveMeta.sourcePrefix) && f.endsWith('.jpg'));
+      if (match) {
+        fs.copyFileSync(path.join(assetsImgDir, match), destPath);
+      }
     }
   }
 
-  const books = db.prepare('SELECT * FROM books').all() as unknown as BookRow[];
+  const books = db.prepare('SELECT * FROM books WHERE is_combo = 0').all() as unknown as BookRow[];
 
   for (const book of books) {
     const spec = COVER_SPECS[book.slug];
+    const loveArt = GENERATED_LOVE_COVERS[book.slug];
+    const loveArtPath = loveArt ? `/api/covers/${loveArt.target}` : '';
+    const loveArtFile = loveArt ? path.join(COVERS_DIR, loveArt.target) : '';
 
-    // Ensure unique 2:3 (1024x1536) cover exists, upgrading legacy 3:4 seeded SVGs without touching custom admin uploads
-    const seededCoverPath = `/api/covers/${spec?.filename || ''}`;
-    const targetCoverFile = spec ? path.join(COVERS_DIR, spec.filename) : '';
-    const isLegacySeededSvg =
-      Boolean(spec) &&
-      book.cover_path === seededCoverPath &&
-      fs.existsSync(targetCoverFile) &&
-      fs.readFileSync(targetCoverFile, 'utf8').includes('viewBox="0 0 300 400"');
-
-    const needsCoverSeed =
-      !book.cover_path ||
-      book.cover_path.startsWith('/src/assets/images/') ||
-      (book.cover_path.startsWith('/api/covers/') &&
-        !fs.existsSync(path.join(COVERS_DIR, path.basename(book.cover_path)))) ||
-      isLegacySeededSvg;
-
-    if (needsCoverSeed && spec) {
-      fs.writeFileSync(targetCoverFile, buildCoverSvg(spec), 'utf8');
+    // Prefer bespoke generated editorial photo artwork for Love books when present
+    if (loveArt && fs.existsSync(loveArtFile) && !book.cover_path) {
       db.prepare("UPDATE books SET cover_path = ?, updated_at = datetime('now') WHERE id = ?").run(
-        seededCoverPath,
+        loveArtPath,
         book.id
       );
+      book.cover_path = loveArtPath;
+    } else {
+      // Ensure unique 2:3 (1024x1536) cover exists, upgrading legacy 3:4 seeded SVGs without touching custom admin uploads
+      const seededCoverPath = `/api/covers/${spec?.filename || ''}`;
+      const targetCoverFile = spec ? path.join(COVERS_DIR, spec.filename) : '';
+      const isLegacySeededSvg =
+        Boolean(spec) &&
+        book.cover_path === seededCoverPath &&
+        fs.existsSync(targetCoverFile) &&
+        fs.readFileSync(targetCoverFile, 'utf8').includes('viewBox="0 0 300 400"');
+
+      const needsCoverSeed =
+        !book.cover_path ||
+        book.cover_path.startsWith('/src/assets/images/') ||
+        (book.cover_path.startsWith('/api/covers/') &&
+          !fs.existsSync(path.join(COVERS_DIR, path.basename(book.cover_path)))) ||
+        isLegacySeededSvg;
+
+      if (needsCoverSeed && spec) {
+        fs.writeFileSync(targetCoverFile, buildCoverSvg(spec), 'utf8');
+        db.prepare("UPDATE books SET cover_path = ?, updated_at = datetime('now') WHERE id = ?").run(
+          seededCoverPath,
+          book.id
+        );
+      }
     }
 
     // Ensure private PDF exists for seeded books if pdf_filename is null or missing on disk

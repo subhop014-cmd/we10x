@@ -1,124 +1,17 @@
 import { db } from './db.ts';
 import type { SiteSettings } from '../types.ts';
+import { FALLBACK_SITE_SETTINGS } from '../lib/defaultSettings.ts';
 
-export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  brandName: 'WE10X',
-  supportEmail: 'support@we10x.tech',
-  heroKicker: '5-Book AI & Career PDF Bundle · India Edition',
-  heroHeadline: "Save 10+ hours a week at work using AI, even if you're a beginner",
-  heroSubheadline:
-    'Five practical PDF guides on Excel, presentations, LinkedIn growth, interviews, and research—built for Indian professionals and students in simple English.',
-  heroPrimaryCta: 'Buy Now',
-  heroTrustItems: ['Instant PDF download', 'UPI, cards & wallets accepted', '7-day money-back guarantee'],
-  catalogKicker: 'Library Catalog',
-  catalogHeading: 'Choose a guide for this week',
-  catalogSubtitle:
-    'Every digital edition includes plain-English workflows and copy-paste prompts ready for Indian workplaces.',
-  comboKicker: 'Complete 5-Book Collection',
-  comboSubtitle:
-    'Own five bestselling WE10X digital guides in a single searchable PDF bundle at one calm one-time price.',
-  principles: [
-    {
-      title: 'Read at your own pace',
-      description:
-        'Focused 10-minute chapters you can read offline on your phone or laptop without sitting through long video courses.',
-    },
-    {
-      title: 'Copy-paste prompts included',
-      description:
-        'Practical templates designed for real Indian workplace deliverables—spreadsheets, decks, memos, and interviews.',
-    },
-    {
-      title: 'Yours in My Library',
-      description:
-        'Pay once with no monthly subscription. Download your verified PDFs anytime from your WE10X account.',
-    },
-  ],
-  faqHeading: 'Frequently Asked Questions',
-  faqSubtitle: 'Clear answers about PDF formats, payments, instant delivery, and the 5-Book Combo.',
-  faqs: [
-    {
-      id: 'faq-1',
-      question: 'What format are the WE10X e-books delivered in?',
-      answer:
-        'Every book—and the 5-Book AI Combo—is delivered as a clean, searchable PDF designed for comfortable reading without squinting on small screens.',
-    },
-    {
-      id: 'faq-2',
-      question: 'How does delivery work after I pay?',
-      answer:
-        'Immediately after your payment is verified, you are shown a confirmation screen with a direct Download PDF button—plus permanent access inside My Library and an email confirmation.',
-    },
-    {
-      id: 'faq-3',
-      question: 'Which devices are supported?',
-      answer:
-        'Your PDFs work offline on any Android phone, iPhone, iPad, Windows laptop, Mac, or e-reader that opens standard PDF files—no special app required.',
-    },
-    {
-      id: 'faq-4',
-      question: 'What is your refund policy?',
-      answer:
-        'You are covered by a straightforward 7-day money-back guarantee. If you run into any download issue or feel the guides are not practical for your work, email support@we10x.tech within 7 days with your Order Reference.',
-    },
-    {
-      id: 'faq-5',
-      question: 'What payment options are accepted?',
-      answer:
-        'All major Indian payment methods are supported via Razorpay: UPI (GPay, PhonePe, Paytm, BHIM), debit/credit cards (Visa, Mastercard, RuPay), wallets, and Netbanking.',
-    },
-    {
-      id: 'faq-6',
-      question: 'What language are the books written in?',
-      answer:
-        'Every edition is written in clear, simple English tailored for Indian professionals and students—with zero coding jargon or confusing technical terms.',
-    },
-    {
-      id: 'faq-7',
-      question: 'How do I get help if I face a payment or download issue?',
-      answer:
-        'Reach our support team anytime by emailing support@we10x.tech or messaging our WhatsApp support desk from the footer. Please include your Order Reference or purchase email for quick help.',
-    },
-  ],
-  footerTagline:
-    'Calm, practical AI and career digital editions written for working professionals, freelancers, and students across India.',
-  footerDisclaimer: 'Digital PDF editions for personal study and workplace productivity.',
-  termsTitle: 'Terms of Use',
-  termsContent:
-    'All digital e-books purchased on WE10X are licensed strictly for individual personal study and workplace application.\n\nRedistribution, public hosting, or commercial resale of downloaded PDF files is prohibited. Each purchase grants permanent access inside your personal WE10X My Library account.',
-  privacyTitle: 'Privacy Policy',
-  privacyContent:
-    'We collect only the information needed to fulfill your digital book orders and protect your library: your name, email address, optional phone number, order records, and verified reviews.\n\nWe never sell your personal details to third parties. Payment verification is processed securely through our configured payment gateway.',
-  refundTitle: 'Refund Policy',
-  refundContent:
-    'Because digital PDFs are delivered immediately upon verified payment, please review each book description carefully before ordering.\n\nIf you experience any technical download issue or the guide does not match your needs, write to support@we10x.tech within 7 days of purchase with your Order Reference and our team will assist you promptly.',
-  seoHomeTitle: 'WE10X — Practical AI & Career PDF E-Books in India',
-  seoHomeDescription:
-    'Practical step-by-step PDF e-books and the 5-Book AI Combo on Excel, presentations, LinkedIn growth, interviews, and research for Indian professionals.',
-  seoBooksTitle: 'All Digital AI & Career E-Books — WE10X Bookstore',
-  seoBooksDescription:
-    'Browse all WE10X PDF guides covering Excel formulas, executive slides, LinkedIn outreach, interview prep, and AI research with instant download.',
-  seoComboTitle: '5-Book Complete AI Combo (₹449) — WE10X Collection',
-  seoComboDescription:
-    'Get five bestselling WE10X practical AI PDF guides in one bundle for ₹449—instant private library access and lifetime downloads.',
-  seoFaqTitle: 'FAQ & Customer Support — WE10X Digital Bookstore',
-  seoFaqDescription:
-    'Find clear answers about WE10X PDF formats, instant payment delivery, re-downloads in My Library, and the 5-Book AI Combo.',
-  seoTermsTitle: 'Terms of Use — WE10X Digital Bookstore',
-  seoTermsDescription:
-    'Read the WE10X digital edition license terms for personal study, workplace application, and permanent My Library access.',
-  seoPrivacyTitle: 'Privacy Policy — WE10X Digital Bookstore',
-  seoPrivacyDescription:
-    'Learn how WE10X protects your account details, order records, verified reviews, and private PDF downloads.',
-  seoRefundTitle: 'Refund Policy — WE10X Digital Bookstore',
-  seoRefundDescription:
-    'Review the WE10X 7-day support and refund policy for digital PDF editions and payment inquiries.',
-  seoKeywords:
-    'AI e-books India, ChatGPT for Excel PDF, AI career guides, WE10X 5-book combo, AI productivity books',
-  seoDefaultOgImage: '/og-we10x-combo.jpg',
-};
+export const DEFAULT_SITE_SETTINGS: SiteSettings = FALLBACK_SITE_SETTINGS;
 
 const SETTINGS_KEY = 'storefront_content_v1';
+
+function stripRefundFaqs(faqs: SiteSettings['faqs']): SiteSettings['faqs'] {
+  return faqs.filter((f) => {
+    const text = `${f.question} ${f.answer}`.toLowerCase();
+    return !text.includes('refund') && !text.includes('money-back') && !text.includes('combo');
+  });
+}
 
 export function getSiteSettings(): SiteSettings {
   const row = db
@@ -131,13 +24,23 @@ export function getSiteSettings(): SiteSettings {
 
   try {
     const parsed = JSON.parse(row.value_json) as Partial<SiteSettings>;
-    return {
+    const merged: SiteSettings = {
       ...DEFAULT_SITE_SETTINGS,
-      ...parsed,
+      brandName: String(parsed.brandName ?? DEFAULT_SITE_SETTINGS.brandName),
+      supportEmail: String(parsed.supportEmail ?? DEFAULT_SITE_SETTINGS.supportEmail),
+      heroKicker: String(parsed.heroKicker ?? DEFAULT_SITE_SETTINGS.heroKicker),
+      heroHeadline: String(parsed.heroHeadline ?? DEFAULT_SITE_SETTINGS.heroHeadline),
+      heroSubheadline: String(parsed.heroSubheadline ?? DEFAULT_SITE_SETTINGS.heroSubheadline),
+      heroPrimaryCta: String(parsed.heroPrimaryCta ?? DEFAULT_SITE_SETTINGS.heroPrimaryCta),
       heroTrustItems:
         Array.isArray(parsed.heroTrustItems) && parsed.heroTrustItems.length > 0
-          ? parsed.heroTrustItems.map((s) => String(s || '').trim()).filter(Boolean)
+          ? parsed.heroTrustItems
+              .map((s) => String(s || '').trim())
+              .filter((s) => s && !/refund|money-back|combo/i.test(s))
           : DEFAULT_SITE_SETTINGS.heroTrustItems,
+      catalogKicker: String(parsed.catalogKicker ?? DEFAULT_SITE_SETTINGS.catalogKicker),
+      catalogHeading: String(parsed.catalogHeading ?? DEFAULT_SITE_SETTINGS.catalogHeading),
+      catalogSubtitle: String(parsed.catalogSubtitle ?? DEFAULT_SITE_SETTINGS.catalogSubtitle),
       principles:
         Array.isArray(parsed.principles) && parsed.principles.length > 0
           ? parsed.principles.map((p) => ({
@@ -145,19 +48,109 @@ export function getSiteSettings(): SiteSettings {
               description: String(p?.description || '').trim(),
             }))
           : DEFAULT_SITE_SETTINGS.principles,
+      faqHeading: String(parsed.faqHeading ?? DEFAULT_SITE_SETTINGS.faqHeading),
+      faqSubtitle: String(parsed.faqSubtitle ?? DEFAULT_SITE_SETTINGS.faqSubtitle),
       faqs: Array.isArray(parsed.faqs)
-        ? parsed.faqs
-            .map((f, idx) => ({
-              id: String(f?.id || `faq-${idx + 1}`),
-              question: String(f?.question || '').trim(),
-              answer: String(f?.answer || '').trim(),
-            }))
-            .filter((f) => f.question && f.answer)
+        ? stripRefundFaqs(
+            parsed.faqs
+              .map((f, idx) => ({
+                id: String(f?.id || `faq-${idx + 1}`),
+                question: String(f?.question || '').trim(),
+                answer: String(f?.answer || '').trim(),
+              }))
+              .filter((f) => f.question && f.answer)
+          )
         : DEFAULT_SITE_SETTINGS.faqs,
+      footerTagline: String(parsed.footerTagline ?? DEFAULT_SITE_SETTINGS.footerTagline),
+      footerDisclaimer: String(parsed.footerDisclaimer ?? DEFAULT_SITE_SETTINGS.footerDisclaimer),
+      termsTitle: String(parsed.termsTitle ?? DEFAULT_SITE_SETTINGS.termsTitle),
+      termsContent: String(parsed.termsContent ?? DEFAULT_SITE_SETTINGS.termsContent),
+      privacyTitle: String(parsed.privacyTitle ?? DEFAULT_SITE_SETTINGS.privacyTitle),
+      privacyContent: String(parsed.privacyContent ?? DEFAULT_SITE_SETTINGS.privacyContent),
+      seoHomeTitle: String(parsed.seoHomeTitle ?? DEFAULT_SITE_SETTINGS.seoHomeTitle),
+      seoHomeDescription: String(parsed.seoHomeDescription ?? DEFAULT_SITE_SETTINGS.seoHomeDescription),
+      seoBooksTitle: String(parsed.seoBooksTitle ?? DEFAULT_SITE_SETTINGS.seoBooksTitle),
+      seoBooksDescription: String(parsed.seoBooksDescription ?? DEFAULT_SITE_SETTINGS.seoBooksDescription),
+      seoFaqTitle: String(parsed.seoFaqTitle ?? DEFAULT_SITE_SETTINGS.seoFaqTitle),
+      seoFaqDescription: String(parsed.seoFaqDescription ?? DEFAULT_SITE_SETTINGS.seoFaqDescription),
+      seoTermsTitle: String(parsed.seoTermsTitle ?? DEFAULT_SITE_SETTINGS.seoTermsTitle),
+      seoTermsDescription: String(parsed.seoTermsDescription ?? DEFAULT_SITE_SETTINGS.seoTermsDescription),
+      seoPrivacyTitle: String(parsed.seoPrivacyTitle ?? DEFAULT_SITE_SETTINGS.seoPrivacyTitle),
+      seoPrivacyDescription: String(parsed.seoPrivacyDescription ?? DEFAULT_SITE_SETTINGS.seoPrivacyDescription),
+      seoKeywords: String(parsed.seoKeywords ?? DEFAULT_SITE_SETTINGS.seoKeywords),
+      seoDefaultOgImage: String(parsed.seoDefaultOgImage ?? DEFAULT_SITE_SETTINGS.seoDefaultOgImage),
+      marqueeEnabled:
+        typeof parsed.marqueeEnabled === 'boolean'
+          ? parsed.marqueeEnabled
+          : DEFAULT_SITE_SETTINGS.marqueeEnabled,
+      marqueeText: String(parsed.marqueeText ?? DEFAULT_SITE_SETTINGS.marqueeText),
+      marqueeSpeed:
+        parsed.marqueeSpeed === 'slow' || parsed.marqueeSpeed === 'fast' || parsed.marqueeSpeed === 'normal'
+          ? parsed.marqueeSpeed
+          : DEFAULT_SITE_SETTINGS.marqueeSpeed,
+      marqueeLink: sanitizeMarqueeLink(parsed.marqueeLink ?? DEFAULT_SITE_SETTINGS.marqueeLink),
+      marqueeBgColor: sanitizeHexColor(parsed.marqueeBgColor, DEFAULT_SITE_SETTINGS.marqueeBgColor),
+      marqueeTextColor: sanitizeHexColor(parsed.marqueeTextColor, DEFAULT_SITE_SETTINGS.marqueeTextColor),
+      popupEnabled:
+        typeof parsed.popupEnabled === 'boolean'
+          ? parsed.popupEnabled
+          : DEFAULT_SITE_SETTINGS.popupEnabled,
+      popupTitle: String(parsed.popupTitle ?? DEFAULT_SITE_SETTINGS.popupTitle).slice(0, 120),
+      popupBody: String(parsed.popupBody ?? DEFAULT_SITE_SETTINGS.popupBody).slice(0, 500),
+      popupImageUrl: sanitizeSafeUrl(parsed.popupImageUrl ?? DEFAULT_SITE_SETTINGS.popupImageUrl),
+      popupCouponCode: String(parsed.popupCouponCode ?? DEFAULT_SITE_SETTINGS.popupCouponCode)
+        .trim()
+        .toUpperCase()
+        .slice(0, 40),
+      popupCtaText: String(parsed.popupCtaText ?? DEFAULT_SITE_SETTINGS.popupCtaText).slice(0, 50),
+      popupCtaLink: sanitizeSafeUrl(parsed.popupCtaLink ?? DEFAULT_SITE_SETTINGS.popupCtaLink),
+      popupDismissText: String(parsed.popupDismissText ?? DEFAULT_SITE_SETTINGS.popupDismissText).slice(0, 40),
+      popupDelaySeconds: sanitizeDelaySeconds(
+        parsed.popupDelaySeconds,
+        DEFAULT_SITE_SETTINGS.popupDelaySeconds
+      ),
+      popupFrequency:
+        parsed.popupFrequency === 'once_per_session' ||
+        parsed.popupFrequency === 'once_per_day' ||
+        parsed.popupFrequency === 'always'
+          ? parsed.popupFrequency
+          : DEFAULT_SITE_SETTINGS.popupFrequency,
+      popupBgColor: sanitizeHexColor(parsed.popupBgColor, DEFAULT_SITE_SETTINGS.popupBgColor),
+      popupTextColor: sanitizeHexColor(parsed.popupTextColor, DEFAULT_SITE_SETTINGS.popupTextColor),
+      popupAccentColor: sanitizeHexColor(parsed.popupAccentColor, DEFAULT_SITE_SETTINGS.popupAccentColor),
     };
+    return merged;
   } catch {
     return DEFAULT_SITE_SETTINGS;
   }
+}
+
+function sanitizeHexColor(value: unknown, fallback: string): string {
+  const raw = String(value ?? '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toUpperCase() : fallback;
+}
+
+function sanitizeSafeUrl(value: unknown): string {
+  const raw = String(value ?? '').trim().slice(0, 300);
+  if (!raw) return '';
+  if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return raw;
+  } catch {
+    // Reject invalid/unsafe protocols (e.g. javascript:, data:)
+  }
+  return '';
+}
+
+function sanitizeMarqueeLink(value: unknown): string {
+  return sanitizeSafeUrl(value).slice(0, 240);
+}
+
+function sanitizeDelaySeconds(value: unknown, fallback: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(30, Math.round(num)));
 }
 
 export function saveSiteSettings(input: Partial<SiteSettings>): SiteSettings {
@@ -168,15 +161,13 @@ export function saveSiteSettings(input: Partial<SiteSettings>): SiteSettings {
     heroKicker: String(input.heroKicker ?? current.heroKicker).trim().slice(0, 140),
     heroHeadline: String(input.heroHeadline ?? current.heroHeadline).trim().slice(0, 180),
     heroSubheadline: String(input.heroSubheadline ?? current.heroSubheadline).trim().slice(0, 500),
-    heroPrimaryCta: String(input.heroPrimaryCta ?? current.heroPrimaryCta).trim().slice(0, 60) || 'Browse E-Books',
+    heroPrimaryCta: String(input.heroPrimaryCta ?? current.heroPrimaryCta).trim().slice(0, 60) || 'Explore Books',
     heroTrustItems: Array.isArray(input.heroTrustItems)
       ? input.heroTrustItems.map((s) => String(s || '').trim().slice(0, 80)).filter(Boolean).slice(0, 5)
       : current.heroTrustItems,
     catalogKicker: String(input.catalogKicker ?? current.catalogKicker).trim().slice(0, 80),
     catalogHeading: String(input.catalogHeading ?? current.catalogHeading).trim().slice(0, 140),
     catalogSubtitle: String(input.catalogSubtitle ?? current.catalogSubtitle).trim().slice(0, 400),
-    comboKicker: String(input.comboKicker ?? current.comboKicker).trim().slice(0, 100),
-    comboSubtitle: String(input.comboSubtitle ?? current.comboSubtitle).trim().slice(0, 400),
     principles: Array.isArray(input.principles)
       ? input.principles
           .map((p) => ({
@@ -200,28 +191,83 @@ export function saveSiteSettings(input: Partial<SiteSettings>): SiteSettings {
       : current.faqs,
     footerTagline: String(input.footerTagline ?? current.footerTagline).trim().slice(0, 320),
     footerDisclaimer: String(input.footerDisclaimer ?? current.footerDisclaimer).trim().slice(0, 320),
-    termsTitle: String(input.termsTitle ?? current.termsTitle).trim().slice(0, 100) || 'Terms of Use',
+    termsTitle: String(input.termsTitle ?? current.termsTitle).trim().slice(0, 100) || 'Terms and Conditions',
     termsContent: String(input.termsContent ?? current.termsContent).trim().slice(0, 8000),
     privacyTitle: String(input.privacyTitle ?? current.privacyTitle).trim().slice(0, 100) || 'Privacy Policy',
     privacyContent: String(input.privacyContent ?? current.privacyContent).trim().slice(0, 8000),
-    refundTitle: String(input.refundTitle ?? current.refundTitle).trim().slice(0, 100) || 'Refund Policy',
-    refundContent: String(input.refundContent ?? current.refundContent).trim().slice(0, 8000),
     seoHomeTitle: String(input.seoHomeTitle ?? current.seoHomeTitle).trim().slice(0, 120) || DEFAULT_SITE_SETTINGS.seoHomeTitle,
     seoHomeDescription: String(input.seoHomeDescription ?? current.seoHomeDescription).trim().slice(0, 320),
     seoBooksTitle: String(input.seoBooksTitle ?? current.seoBooksTitle).trim().slice(0, 120) || DEFAULT_SITE_SETTINGS.seoBooksTitle,
     seoBooksDescription: String(input.seoBooksDescription ?? current.seoBooksDescription).trim().slice(0, 320),
-    seoComboTitle: String(input.seoComboTitle ?? current.seoComboTitle).trim().slice(0, 120) || DEFAULT_SITE_SETTINGS.seoComboTitle,
-    seoComboDescription: String(input.seoComboDescription ?? current.seoComboDescription).trim().slice(0, 320),
     seoFaqTitle: String(input.seoFaqTitle ?? current.seoFaqTitle).trim().slice(0, 120) || DEFAULT_SITE_SETTINGS.seoFaqTitle,
     seoFaqDescription: String(input.seoFaqDescription ?? current.seoFaqDescription).trim().slice(0, 320),
     seoTermsTitle: String(input.seoTermsTitle ?? current.seoTermsTitle).trim().slice(0, 120) || DEFAULT_SITE_SETTINGS.seoTermsTitle,
     seoTermsDescription: String(input.seoTermsDescription ?? current.seoTermsDescription).trim().slice(0, 320),
     seoPrivacyTitle: String(input.seoPrivacyTitle ?? current.seoPrivacyTitle).trim().slice(0, 120) || DEFAULT_SITE_SETTINGS.seoPrivacyTitle,
     seoPrivacyDescription: String(input.seoPrivacyDescription ?? current.seoPrivacyDescription).trim().slice(0, 320),
-    seoRefundTitle: String(input.seoRefundTitle ?? current.seoRefundTitle).trim().slice(0, 120) || DEFAULT_SITE_SETTINGS.seoRefundTitle,
-    seoRefundDescription: String(input.seoRefundDescription ?? current.seoRefundDescription).trim().slice(0, 320),
     seoKeywords: String(input.seoKeywords ?? current.seoKeywords).trim().slice(0, 400),
     seoDefaultOgImage: String(input.seoDefaultOgImage ?? current.seoDefaultOgImage).trim().slice(0, 300),
+    marqueeEnabled:
+      typeof input.marqueeEnabled === 'boolean' ? input.marqueeEnabled : current.marqueeEnabled,
+    marqueeText: String(input.marqueeText ?? current.marqueeText).trim().slice(0, 300),
+    marqueeSpeed:
+      input.marqueeSpeed === 'slow' || input.marqueeSpeed === 'fast' || input.marqueeSpeed === 'normal'
+        ? input.marqueeSpeed
+        : current.marqueeSpeed,
+    marqueeLink: sanitizeMarqueeLink(
+      input.marqueeLink !== undefined ? input.marqueeLink : current.marqueeLink
+    ),
+    marqueeBgColor: sanitizeHexColor(
+      input.marqueeBgColor !== undefined ? input.marqueeBgColor : current.marqueeBgColor,
+      current.marqueeBgColor
+    ),
+    marqueeTextColor: sanitizeHexColor(
+      input.marqueeTextColor !== undefined ? input.marqueeTextColor : current.marqueeTextColor,
+      current.marqueeTextColor
+    ),
+    popupEnabled:
+      typeof input.popupEnabled === 'boolean' ? input.popupEnabled : current.popupEnabled,
+    popupTitle: String(input.popupTitle ?? current.popupTitle).trim().slice(0, 120),
+    popupBody: String(input.popupBody ?? current.popupBody).trim().slice(0, 500),
+    popupImageUrl: sanitizeSafeUrl(
+      input.popupImageUrl !== undefined ? input.popupImageUrl : current.popupImageUrl
+    ),
+    popupCouponCode: String(
+      input.popupCouponCode !== undefined ? input.popupCouponCode : current.popupCouponCode
+    )
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 40),
+    popupCtaText: String(input.popupCtaText ?? current.popupCtaText).trim().slice(0, 50),
+    popupCtaLink: sanitizeSafeUrl(
+      input.popupCtaLink !== undefined ? input.popupCtaLink : current.popupCtaLink
+    ),
+    popupDismissText:
+      String(input.popupDismissText ?? current.popupDismissText).trim().slice(0, 40) ||
+      'Maybe later',
+    popupDelaySeconds: sanitizeDelaySeconds(
+      input.popupDelaySeconds !== undefined ? input.popupDelaySeconds : current.popupDelaySeconds,
+      current.popupDelaySeconds
+    ),
+    popupFrequency:
+      input.popupFrequency === 'once_per_session' ||
+      input.popupFrequency === 'once_per_day' ||
+      input.popupFrequency === 'always'
+        ? input.popupFrequency
+        : current.popupFrequency,
+    popupBgColor: sanitizeHexColor(
+      input.popupBgColor !== undefined ? input.popupBgColor : current.popupBgColor,
+      current.popupBgColor
+    ),
+    popupTextColor: sanitizeHexColor(
+      input.popupTextColor !== undefined ? input.popupTextColor : current.popupTextColor,
+      current.popupTextColor
+    ),
+    popupAccentColor: sanitizeHexColor(
+      input.popupAccentColor !== undefined ? input.popupAccentColor : current.popupAccentColor,
+      current.popupAccentColor
+    ),
   };
 
   db.prepare(

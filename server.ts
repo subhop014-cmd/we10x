@@ -6,7 +6,16 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import multer from 'multer';
 import Razorpay from 'razorpay';
 import { createServer as createViteServer } from 'vite';
-import { db, type BookRow, type UserRow } from './src/server/db.ts';
+import { db, type BookRow, type CouponRow, type UserRow } from './src/server/db.ts';
+import {
+  evaluateCouponForBooks,
+  isValidCouponCodeFormat,
+  normalizeCouponCode,
+  recordCouponUsageOnVerifiedPayment,
+  serializeCouponRow,
+  serializeEligibleBookIds,
+} from './src/server/coupons.ts';
+import { buildReportsCsv, buildReportsPdfBuffer, generateAdminReports } from './src/server/reports.ts';
 import {
   clearSessionCookie,
   createDownloadToken,
@@ -312,21 +321,43 @@ async function startServer(): Promise<void> {
           b.id, b.slug, b.title, b.subtitle, b.description, b.highlights,
           b.meta_title, b.meta_description, b.category,
           b.original_price, b.discounted_price, b.page_count, b.cover_path,
-          b.is_bestseller, b.is_combo, b.updated_at,
+          b.is_bestseller, 0 AS is_combo, b.updated_at,
           CASE WHEN b.pdf_filename IS NOT NULL AND b.pdf_filename != '' THEN 1 ELSE 0 END AS has_pdf,
           b.created_at,
           COALESCE(ROUND(AVG(CASE WHEN r.status = 'approved' THEN r.rating END), 1), 0) AS avg_rating,
           COUNT(CASE WHEN r.status = 'approved' THEN r.id END) AS review_count
         FROM books b
         LEFT JOIN reviews r ON r.book_id = b.id
-        WHERE b.published = 1
+        WHERE b.published = 1 AND b.is_combo = 0
         GROUP BY b.id
-        ORDER BY b.is_combo DESC, b.is_bestseller DESC, b.id ASC
+        ORDER BY b.is_bestseller DESC, b.id ASC
       `
       )
       .all();
 
     res.json({ books: rows });
+  });
+
+  app.get('/api/reviews', (_req: Request, res: Response) => {
+    const reviews = db
+      .prepare(
+        `
+        SELECT
+          r.id, r.book_id, r.user_id, r.order_id, r.rating, r.comment, r.status,
+          r.is_verified_buyer, r.created_at, r.updated_at,
+          COALESCE(NULLIF(TRIM(r.reviewer_name), ''), u.name, 'Reader') AS reviewer_name,
+          b.title AS book_title, b.slug AS book_slug
+        FROM reviews r
+        JOIN books b ON b.id = r.book_id
+        LEFT JOIN users u ON u.id = r.user_id
+        WHERE r.status = 'approved' AND b.published = 1 AND b.is_combo = 0
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT 24
+      `
+      )
+      .all();
+
+    res.json({ reviews });
   });
 
   app.get('/api/books/:slug', (req: AuthedRequest, res: Response) => {
@@ -338,14 +369,14 @@ async function startServer(): Promise<void> {
           b.id, b.slug, b.title, b.subtitle, b.description, b.highlights,
           b.meta_title, b.meta_description, b.category,
           b.original_price, b.discounted_price, b.page_count, b.cover_path,
-          b.is_bestseller, b.is_combo, b.updated_at,
+          b.is_bestseller, 0 AS is_combo, b.updated_at,
           CASE WHEN b.pdf_filename IS NOT NULL AND b.pdf_filename != '' THEN 1 ELSE 0 END AS has_pdf,
           b.created_at,
           COALESCE(ROUND(AVG(CASE WHEN r.status = 'approved' THEN r.rating END), 1), 0) AS avg_rating,
           COUNT(CASE WHEN r.status = 'approved' THEN r.id END) AS review_count
         FROM books b
         LEFT JOIN reviews r ON r.book_id = b.id
-        WHERE b.slug = ? AND b.published = 1
+        WHERE b.slug = ? AND b.published = 1 AND b.is_combo = 0
         GROUP BY b.id
       `
       )
@@ -359,11 +390,14 @@ async function startServer(): Promise<void> {
     const reviews = db
       .prepare(
         `
-        SELECT r.id, r.book_id, r.user_id, r.rating, r.comment, r.created_at, r.updated_at, u.name AS reviewer_name
+        SELECT
+          r.id, r.book_id, r.user_id, r.order_id, r.rating, r.comment, r.status,
+          r.is_verified_buyer, r.created_at, r.updated_at,
+          COALESCE(NULLIF(TRIM(r.reviewer_name), ''), u.name, 'Reader') AS reviewer_name
         FROM reviews r
-        JOIN users u ON u.id = r.user_id
+        LEFT JOIN users u ON u.id = r.user_id
         WHERE r.book_id = ? AND r.status = 'approved'
-        ORDER BY r.created_at DESC
+        ORDER BY r.created_at DESC, r.id DESC
       `
       )
       .all(book.id as number);
@@ -380,8 +414,12 @@ async function startServer(): Promise<void> {
         purchasedOrderRef = paidOrder.order_ref;
       }
       const existingReview = db
-        .prepare(`SELECT id, rating, comment, status, created_at, updated_at FROM reviews WHERE book_id = ? AND user_id = ?`)
-        .get(book.id as number, req.authUser.id) as Record<string, unknown> | undefined;
+        .prepare(
+          `SELECT id, book_id, user_id, order_id, rating, comment, status, is_verified_buyer, created_at, updated_at,
+                  COALESCE(NULLIF(TRIM(reviewer_name), ''), ?) AS reviewer_name
+           FROM reviews WHERE book_id = ? AND user_id = ?`
+        )
+        .get(req.authUser.name, book.id as number, req.authUser.id) as Record<string, unknown> | undefined;
       if (existingReview) {
         userReview = existingReview;
       }
@@ -765,19 +803,31 @@ async function startServer(): Promise<void> {
     res.sendFile(safePdfPath);
   });
 
-  // Verified Purchaser Reviews
-  app.post('/api/books/:id/reviews', requireAuth, (req: AuthedRequest, res: Response) => {
-    const userId = req.authUser!.id;
+  // Customer Reviews (connected to book, requiring admin approval before publishing)
+  app.post('/api/books/:id/reviews', (req: AuthedRequest, res: Response) => {
+    const authUser = req.authUser || null;
     const bookId = Number(req.params.id);
     const rating = Number(req.body?.rating);
     const comment = String(req.body?.comment || '').trim();
+    const reviewerName = String(req.body?.reviewerName || authUser?.name || '').trim().slice(0, 60);
 
     if (!Number.isInteger(bookId) || bookId <= 0) {
       res.status(400).json({ error: 'Invalid book ID.' });
       return;
     }
+    const bookRow = db
+      .prepare('SELECT id FROM books WHERE id = ? AND published = 1 AND is_combo = 0')
+      .get(bookId) as { id: number } | undefined;
+    if (!bookRow) {
+      res.status(404).json({ error: 'Book not found.' });
+      return;
+    }
+    if (reviewerName.length < 2) {
+      res.status(400).json({ error: 'Please enter your name or display name (at least 2 characters).' });
+      return;
+    }
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-      res.status(400).json({ error: 'Rating must be an integer between 1 and 5.' });
+      res.status(400).json({ error: 'Please select a star rating between 1 and 5.' });
       return;
     }
     if (comment.length < 5 || comment.length > 1500) {
@@ -785,37 +835,46 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const paidOrder = db
-      .prepare(`SELECT id FROM orders WHERE user_id = ? AND book_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1`)
-      .get(userId, bookId) as { id: number } | undefined;
+    let paidOrderId: number | null = null;
+    let isVerifiedBuyer = 0;
 
-    if (!paidOrder) {
-      res.status(403).json({ error: 'Only verified purchasers of this book can submit a review.' });
-      return;
-    }
+    if (authUser) {
+      const existing = db
+        .prepare('SELECT id FROM reviews WHERE book_id = ? AND user_id = ?')
+        .get(bookId, authUser.id);
+      if (existing) {
+        res.status(409).json({ error: 'You have already submitted a review for this book. You can edit it instead.' });
+        return;
+      }
 
-    const existing = db
-      .prepare('SELECT id FROM reviews WHERE book_id = ? AND user_id = ?')
-      .get(bookId, userId);
-    if (existing) {
-      res.status(409).json({ error: 'You have already submitted a review for this book. You can edit it instead.' });
-      return;
+      const paidOrder = db
+        .prepare(`SELECT id FROM orders WHERE user_id = ? AND book_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 1`)
+        .get(authUser.id, bookId) as { id: number } | undefined;
+      if (paidOrder) {
+        paidOrderId = paidOrder.id;
+        isVerifiedBuyer = 1;
+      }
     }
 
     const info = db
       .prepare(
-        `INSERT INTO reviews (book_id, user_id, order_id, rating, comment, status) VALUES (?, ?, ?, ?, ?, 'approved')`
+        `INSERT INTO reviews (book_id, user_id, order_id, reviewer_name, rating, comment, is_verified_buyer, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`
       )
-      .run(bookId, userId, paidOrder.id, rating, comment);
+      .run(bookId, authUser ? authUser.id : null, paidOrderId, reviewerName, rating, comment, isVerifiedBuyer);
 
     const created = db
       .prepare(
-        `SELECT r.id, r.book_id, r.user_id, r.rating, r.comment, r.status, r.created_at, r.updated_at, u.name AS reviewer_name
-         FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.id = ?`
+        `SELECT r.id, r.book_id, r.user_id, r.order_id, r.rating, r.comment, r.status, r.is_verified_buyer,
+                r.created_at, r.updated_at, r.reviewer_name
+         FROM reviews r WHERE r.id = ?`
       )
       .get(Number(info.lastInsertRowid));
 
-    res.status(201).json({ review: created });
+    res.status(201).json({
+      review: created,
+      message: 'Thank you! Your review has been submitted and is awaiting admin approval.',
+    });
   });
 
   app.patch('/api/reviews/:id', requireAuth, (req: AuthedRequest, res: Response) => {
@@ -823,7 +882,12 @@ async function startServer(): Promise<void> {
     const reviewId = Number(req.params.id);
     const rating = Number(req.body?.rating);
     const comment = String(req.body?.comment || '').trim();
+    const reviewerName = String(req.body?.reviewerName || req.authUser!.name || '').trim().slice(0, 60);
 
+    if (reviewerName.length < 2) {
+      res.status(400).json({ error: 'Display name must be at least 2 characters.' });
+      return;
+    }
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       res.status(400).json({ error: 'Rating must be between 1 and 5.' });
       return;
@@ -834,7 +898,7 @@ async function startServer(): Promise<void> {
     }
 
     const existing = db.prepare('SELECT id, user_id FROM reviews WHERE id = ?').get(reviewId) as
-      | { id: number; user_id: number }
+      | { id: number; user_id: number | null }
       | undefined;
     if (!existing) {
       res.status(404).json({ error: 'Review not found.' });
@@ -845,18 +909,20 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    db.prepare(`UPDATE reviews SET rating = ?, comment = ?, updated_at = datetime('now') WHERE id = ?`).run(
-      rating,
-      comment,
-      reviewId
-    );
+    db.prepare(
+      `UPDATE reviews SET reviewer_name = ?, rating = ?, comment = ?, status = 'pending', updated_at = datetime('now') WHERE id = ?`
+    ).run(reviewerName, rating, comment, reviewId);
     const updated = db
       .prepare(
-        `SELECT r.id, r.book_id, r.user_id, r.rating, r.comment, r.status, r.created_at, r.updated_at, u.name AS reviewer_name
-         FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.id = ?`
+        `SELECT r.id, r.book_id, r.user_id, r.order_id, r.rating, r.comment, r.status, r.is_verified_buyer,
+                r.created_at, r.updated_at, r.reviewer_name
+         FROM reviews r WHERE r.id = ?`
       )
       .get(reviewId);
-    res.json({ review: updated });
+    res.json({
+      review: updated,
+      message: 'Your updated review has been submitted for admin approval.',
+    });
   });
 
   app.delete('/api/reviews/:id', requireAuth, (req: AuthedRequest, res: Response) => {
@@ -880,6 +946,126 @@ async function startServer(): Promise<void> {
   });
 
   // ---------------------------------------------------------------------------
+  // 4B. BOOK IMPRESSION & CLICK TRACKING + COUPON VALIDATION
+  // ---------------------------------------------------------------------------
+  app.post('/api/analytics/track', (req: Request, res: Response) => {
+    const visitorId = String(req.body?.visitorId || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 64);
+    const rawEvents = Array.isArray(req.body?.events) ? req.body.events.slice(0, 30) : [];
+
+    if (visitorId.length < 6 || rawEvents.length === 0) {
+      res.status(200).json({ ok: true, recorded: 0 });
+      return;
+    }
+
+    const publishedIds = new Set<number>(
+      (
+        db
+          .prepare('SELECT id FROM books WHERE published = 1 AND is_combo = 0')
+          .all() as Array<{ id: number }>
+      ).map((r) => Number(r.id))
+    );
+
+    const recentImprStmt = db.prepare(
+      `
+      SELECT id FROM book_events
+      WHERE book_id = ? AND visitor_id = ? AND source = ? AND event_type = 'impression'
+        AND created_at >= datetime('now', '-30 minutes')
+      LIMIT 1
+    `
+    );
+    const insertEventStmt = db.prepare(
+      `INSERT INTO book_events (book_id, event_type, visitor_id, source) VALUES (?, ?, ?, ?)`
+    );
+
+    let recorded = 0;
+    db.exec('BEGIN');
+    try {
+      for (const ev of rawEvents) {
+        if (!ev || typeof ev !== 'object') continue;
+        const bookId = Number((ev as { bookId?: unknown }).bookId);
+        const eventType = String((ev as { eventType?: unknown }).eventType || '');
+        const rawSource = String((ev as { source?: unknown }).source || 'home').trim();
+        const source = ['home', 'love', 'books', 'book_detail', 'popular', 'cart'].includes(rawSource)
+          ? rawSource
+          : 'home';
+
+        if (!Number.isInteger(bookId) || !publishedIds.has(bookId)) continue;
+        if (eventType !== 'impression' && eventType !== 'click') continue;
+
+        if (eventType === 'impression') {
+          const dup = recentImprStmt.get(bookId, visitorId, source);
+          if (dup) continue;
+        }
+
+        insertEventStmt.run(bookId, eventType, visitorId, source);
+        recorded += 1;
+      }
+      db.exec('COMMIT');
+    } catch {
+      db.exec('ROLLBACK');
+    }
+
+    res.status(200).json({ ok: true, recorded });
+  });
+
+  app.post('/api/coupons/validate', (req: AuthedRequest, res: Response) => {
+    const rawCode = String(req.body?.code || '').trim();
+    const rawIds: unknown[] = Array.isArray(req.body?.bookIds) ? req.body.bookIds : [];
+    const bookIds = Array.from(
+      new Set(rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+    );
+    const customerEmail = String(req.body?.customerEmail || req.authUser?.email || '')
+      .trim()
+      .toLowerCase();
+
+    if (bookIds.length === 0 || bookIds.length > 25) {
+      res.status(400).json({ valid: false, error: 'Select at least one book to apply a coupon.' });
+      return;
+    }
+
+    const placeholders = bookIds.map(() => '?').join(', ');
+    const foundBooks = db
+      .prepare(`SELECT * FROM books WHERE id IN (${placeholders}) AND published = 1 AND is_combo = 0`)
+      .all(...bookIds) as unknown as BookRow[];
+
+    if (foundBooks.length === 0) {
+      res.status(404).json({ valid: false, error: 'Selected book(s) could not be found.' });
+      return;
+    }
+
+    const result = evaluateCouponForBooks({
+      rawCode,
+      books: foundBooks,
+      userId: req.authUser?.id ?? null,
+      customerEmail,
+    });
+
+    if (!result.valid) {
+      res.status(result.status).json({ valid: false, error: result.error });
+      return;
+    }
+
+    res.json({
+      valid: true,
+      coupon: {
+        couponId: result.couponId,
+        code: result.code,
+        description: result.description,
+        discountType: result.discountType,
+        discountValue: result.discountValue,
+        originalTotal: result.originalTotal,
+        discountAmount: result.discountAmount,
+        finalTotal: result.finalTotal,
+        eligibleBookIds: result.eligibleBookIds,
+        message: result.message,
+      },
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // 5. CHECKOUT & SERVER-SIDE PAYMENT GATEWAY VERIFICATION
   // ---------------------------------------------------------------------------
   app.get('/api/checkout/config', (_req: Request, res: Response) => {
@@ -897,6 +1083,7 @@ async function startServer(): Promise<void> {
     const customerName = String(req.body?.customerName || authedUser?.name || '').trim();
     const customerEmail = String(req.body?.customerEmail || authedUser?.email || '').trim().toLowerCase();
     const customerPhone = String(req.body?.customerPhone || authedUser?.phone || '').trim();
+    const couponCodeInput = String(req.body?.couponCode || '').trim();
 
     if (!Number.isInteger(bookId) || bookId <= 0) {
       res.status(400).json({ error: 'Invalid book selected.' });
@@ -916,7 +1103,7 @@ async function startServer(): Promise<void> {
     }
 
     const book = db
-      .prepare('SELECT * FROM books WHERE id = ? AND published = 1')
+      .prepare('SELECT * FROM books WHERE id = ? AND published = 1 AND is_combo = 0')
       .get(bookId) as unknown as BookRow | undefined;
     if (!book) {
       res.status(404).json({ error: 'This e-book is currently unavailable.' });
@@ -939,7 +1126,7 @@ async function startServer(): Promise<void> {
 
       if (alreadyPaid) {
         res.status(409).json({
-          error: 'You already own this e-book. Open My Library to download the PDF.',
+          error: 'You already own this book. Open My Purchases to download the PDF.',
           alreadyOwned: true,
           orderRef: alreadyPaid.order_ref,
         });
@@ -968,7 +1155,30 @@ async function startServer(): Promise<void> {
       }
     }
 
-    const amount = book.discounted_price;
+    let originalAmount = Number(book.discounted_price);
+    let discountAmount = 0;
+    let amount = originalAmount;
+    let appliedCouponId: number | null = null;
+    let appliedCouponCode: string | null = null;
+
+    if (couponCodeInput) {
+      const couponEval = evaluateCouponForBooks({
+        rawCode: couponCodeInput,
+        books: [book],
+        userId: orderUserId,
+        customerEmail,
+      });
+      if (!couponEval.valid) {
+        res.status(couponEval.status).json({ error: couponEval.error, couponError: true });
+        return;
+      }
+      originalAmount = couponEval.originalTotal;
+      discountAmount = couponEval.discountAmount;
+      amount = couponEval.finalTotal;
+      appliedCouponId = couponEval.couponId;
+      appliedCouponCode = couponEval.code;
+    }
+
     const amountPaise = Math.round(Number(amount) * 100);
     if (!Number.isFinite(amountPaise) || amountPaise < 100) {
       res.status(400).json({ error: 'Minimum order amount is ₹1 (100 paise).' });
@@ -992,6 +1202,7 @@ async function startServer(): Promise<void> {
           notes: {
             book_id: String(book.id),
             user_id: String(orderUserId),
+            ...(appliedCouponCode ? { coupon_code: appliedCouponCode } : {}),
           },
         });
         if (!rzpOrder?.id) {
@@ -1020,11 +1231,27 @@ async function startServer(): Promise<void> {
     db.prepare(
       `
       INSERT INTO orders (
-        order_ref, user_id, book_id, customer_name, customer_email, customer_phone,
-        amount, currency, gateway, gateway_order_id, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'pending')
+        order_ref, checkout_ref, user_id, book_id, customer_name, customer_email, customer_phone,
+        amount, original_amount, discount_amount, coupon_id, coupon_code,
+        currency, gateway, gateway_order_id, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'pending')
     `
-    ).run(orderRef, orderUserId, book.id, customerName, customerEmail, customerPhone, amount, gw.mode, gatewayOrderId);
+    ).run(
+      orderRef,
+      orderRef,
+      orderUserId,
+      book.id,
+      customerName,
+      customerEmail,
+      customerPhone,
+      amount,
+      originalAmount,
+      discountAmount,
+      appliedCouponId,
+      appliedCouponCode,
+      gw.mode,
+      gatewayOrderId
+    );
 
     const orderAccessToken = createOrderAccessToken(orderRef, orderUserId, isNewGuest);
     const metaEventId = `ic_${orderRef}`;
@@ -1050,12 +1277,16 @@ async function startServer(): Promise<void> {
     });
 
     res.status(201).json({
+      checkoutRef: orderRef,
       orderRef,
       orderAccessToken,
       gatewayMode: gw.mode,
       razorpayKeyId: gw.razorpayKeyId,
       gatewayOrderId,
       amount,
+      originalAmount,
+      discountAmount,
+      couponCode: appliedCouponCode,
       amountPaise: amount * 100,
       currency: 'INR',
       challengeToken,
@@ -1073,62 +1304,374 @@ async function startServer(): Promise<void> {
     });
   });
 
+  app.post('/api/checkout/create-cart-order', async (req: AuthedRequest, res: Response) => {
+    const authedUser = req.authUser;
+    const rawIds: unknown[] = Array.isArray(req.body?.bookIds) ? req.body.bookIds : [];
+    const bookIds: number[] = Array.from(
+      new Set(
+        rawIds
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      )
+    );
+
+    const customerName = String(req.body?.customerName || authedUser?.name || '').trim();
+    const customerEmail = String(req.body?.customerEmail || authedUser?.email || '').trim().toLowerCase();
+    const customerPhone = String(req.body?.customerPhone || authedUser?.phone || '').trim();
+
+    if (bookIds.length === 0 || bookIds.length > 20) {
+      res.status(400).json({ error: 'Please select between 1 and 20 books in your cart.' });
+      return;
+    }
+    if (customerName.length < 2 || customerName.length > 100) {
+      res.status(400).json({ error: 'Please enter your full name for the order receipt.' });
+      return;
+    }
+    if (!isValidEmail(customerEmail)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (customerPhone.replace(/\D/g, '').length < 8) {
+      res.status(400).json({ error: 'Please enter a valid phone number for UPI / payment receipt.' });
+      return;
+    }
+
+    const placeholders = bookIds.map(() => '?').join(', ');
+    const foundBooks = db
+      .prepare(
+        `SELECT * FROM books WHERE id IN (${placeholders}) AND published = 1 AND is_combo = 0`
+      )
+      .all(...bookIds) as unknown as BookRow[];
+
+    const byId = new Map<number, BookRow>(foundBooks.map((b) => [b.id, b]));
+    const booksOrdered: BookRow[] = [];
+    for (const id of bookIds) {
+      const b = byId.get(id);
+      if (!b) {
+        res.status(404).json({ error: 'One or more books in your cart are currently unavailable.' });
+        return;
+      }
+      if (!b.pdf_filename) {
+        res.status(400).json({ error: `Digital file is not ready for "${b.title}" yet.` });
+        return;
+      }
+      booksOrdered.push(b);
+    }
+
+    let orderUserId: number;
+    let isNewGuest = false;
+
+    if (authedUser) {
+      orderUserId = authedUser.id;
+      const ownedRows = db
+        .prepare(
+          `SELECT book_id, order_ref FROM orders WHERE user_id = ? AND book_id IN (${placeholders}) AND status = 'paid'`
+        )
+        .all(orderUserId, ...bookIds) as Array<{ book_id: number; order_ref: string }>;
+
+      if (ownedRows.length > 0) {
+        const ownedBook = byId.get(ownedRows[0].book_id);
+        res.status(409).json({
+          error: `You already own "${ownedBook?.title || 'one of these books'}". Remove it from your cart and open My Purchases to download.`,
+          alreadyOwned: true,
+          ownedBookId: ownedRows[0].book_id,
+          orderRef: ownedRows[0].order_ref,
+        });
+        return;
+      }
+    } else {
+      const existingAccount = db
+        .prepare('SELECT id, status FROM users WHERE email = ?')
+        .get(customerEmail) as { id: number; status: string } | undefined;
+
+      if (existingAccount) {
+        if (existingAccount.status !== 'active') {
+          res.status(403).json({ error: 'This account is currently disabled. Contact support.' });
+          return;
+        }
+        orderUserId = existingAccount.id;
+      } else {
+        const guestPassHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+        const info = db
+          .prepare(
+            `INSERT INTO users (name, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, 'customer', 'active')`
+          )
+          .run(customerName, customerEmail, customerPhone, guestPassHash);
+        orderUserId = Number(info.lastInsertRowid);
+        isNewGuest = true;
+      }
+    }
+
+    const couponCodeInput = String(req.body?.couponCode || '').trim();
+    const totalGross = booksOrdered.reduce((sum, b) => sum + Number(b.discounted_price), 0);
+
+    let totalAmount = totalGross;
+    let totalDiscount = 0;
+    let appliedCouponId: number | null = null;
+    let appliedCouponCode: string | null = null;
+    const allocByBookId = new Map<
+      number,
+      { originalAmount: number; discountAmount: number; finalAmount: number }
+    >();
+
+    for (const b of booksOrdered) {
+      allocByBookId.set(b.id, {
+        originalAmount: Number(b.discounted_price),
+        discountAmount: 0,
+        finalAmount: Number(b.discounted_price),
+      });
+    }
+
+    if (couponCodeInput) {
+      const couponEval = evaluateCouponForBooks({
+        rawCode: couponCodeInput,
+        books: booksOrdered,
+        userId: orderUserId,
+        customerEmail,
+      });
+      if (!couponEval.valid) {
+        res.status(couponEval.status).json({ error: couponEval.error, couponError: true });
+        return;
+      }
+      totalDiscount = couponEval.discountAmount;
+      totalAmount = couponEval.finalTotal;
+      appliedCouponId = couponEval.couponId;
+      appliedCouponCode = couponEval.code;
+      for (const a of couponEval.allocations) {
+        allocByBookId.set(a.bookId, a);
+      }
+    }
+
+    const amountPaise = Math.round(totalAmount * 100);
+    if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+      res.status(400).json({ error: 'Minimum order amount is ₹1 (100 paise).' });
+      return;
+    }
+
+    const checkoutRef =
+      'WE10XC-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const gw = getGatewayMode();
+    const rzp = getRazorpayClient();
+
+    let gatewayOrderId = '';
+    let challengeToken: string | null = null;
+
+    if (gw.mode === 'razorpay' && rzp) {
+      try {
+        const rzpOrder = await rzp.client.orders.create({
+          amount: amountPaise,
+          currency: 'INR',
+          receipt: checkoutRef,
+          notes: {
+            book_ids: booksOrdered.map((b) => b.id).join(','),
+            user_id: String(orderUserId),
+            ...(appliedCouponCode ? { coupon_code: appliedCouponCode } : {}),
+          },
+        });
+        if (!rzpOrder?.id) {
+          res.status(500).json({ error: 'Payment gateway could not initialize order.' });
+          return;
+        }
+        gatewayOrderId = rzpOrder.id;
+      } catch (err) {
+        const rzpErr = err as { statusCode?: number; error?: { description?: string } };
+        if (rzpErr?.statusCode === 401) {
+          res.status(401).json({
+            error: rzpErr.error?.description || 'Razorpay authentication failed. Check API credentials.',
+          });
+          return;
+        }
+        res.status(500).json({
+          error: rzpErr?.error?.description || 'Unable to create Razorpay order. Please try again.',
+        });
+        return;
+      }
+    } else {
+      gatewayOrderId = 'gw_ord_' + crypto.randomBytes(8).toString('hex');
+      challengeToken = createSandboxChallenge(checkoutRef, gatewayOrderId, totalAmount, orderUserId);
+    }
+
+    const insertOrderStmt = db.prepare(
+      `
+      INSERT INTO orders (
+        order_ref, checkout_ref, user_id, book_id, customer_name, customer_email, customer_phone,
+        amount, original_amount, discount_amount, coupon_id, coupon_code,
+        currency, gateway, gateway_order_id, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'pending')
+    `
+    );
+
+    db.exec('BEGIN');
+    try {
+      booksOrdered.forEach((b, idx) => {
+        const itemRef = booksOrdered.length === 1 ? checkoutRef : `${checkoutRef}-${idx + 1}`;
+        const alloc = allocByBookId.get(b.id)!;
+        insertOrderStmt.run(
+          itemRef,
+          checkoutRef,
+          orderUserId,
+          b.id,
+          customerName,
+          customerEmail,
+          customerPhone,
+          alloc.finalAmount,
+          alloc.originalAmount,
+          alloc.discountAmount,
+          appliedCouponId,
+          appliedCouponCode,
+          gw.mode,
+          gatewayOrderId
+        );
+      });
+      db.exec('COMMIT');
+    } catch (txErr) {
+      db.exec('ROLLBACK');
+      throw txErr;
+    }
+
+    const orderAccessToken = createOrderAccessToken(checkoutRef, orderUserId, isNewGuest);
+    const metaEventId = `ic_${checkoutRef}`;
+    const metaCtx = getMetaBrowserContext(req);
+    const origin = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+    void sendMetaCapiEvent({
+      eventName: 'InitiateCheckout',
+      eventId: metaEventId,
+      eventSourceUrl: `${origin}/checkout/cart`,
+      clientIp: metaCtx.clientIp,
+      userAgent: metaCtx.userAgent,
+      fbp: metaCtx.fbp,
+      fbc: metaCtx.fbc,
+      userId: orderUserId,
+      email: customerEmail,
+      phone: customerPhone,
+      fullName: customerName,
+      value: totalAmount,
+      currency: 'INR',
+      contentIds: booksOrdered.map((b) => String(b.id)),
+      contentName: booksOrdered.map((b) => b.title).join(', '),
+      numItems: booksOrdered.length,
+    });
+
+    res.status(201).json({
+      checkoutRef,
+      orderRef: checkoutRef,
+      orderAccessToken,
+      gatewayMode: gw.mode,
+      razorpayKeyId: gw.razorpayKeyId,
+      gatewayOrderId,
+      amount: totalAmount,
+      originalAmount: totalGross,
+      discountAmount: totalDiscount,
+      couponCode: appliedCouponCode,
+      amountPaise: totalAmount * 100,
+      currency: 'INR',
+      challengeToken,
+      metaEventId,
+      book: {
+        id: booksOrdered[0].id,
+        title:
+          booksOrdered.length === 1
+            ? booksOrdered[0].title
+            : `${booksOrdered.length} WE10X Digital Books`,
+        slug: booksOrdered[0].slug,
+      },
+      books: booksOrdered.map((b) => ({
+        id: b.id,
+        title: b.title,
+        slug: b.slug,
+        discounted_price: allocByBookId.get(b.id)!.finalAmount,
+      })),
+      prefill: {
+        name: customerName,
+        email: customerEmail,
+        contact: customerPhone,
+      },
+    });
+  });
+
   app.post('/api/checkout/verify-payment', async (req: AuthedRequest, res: Response) => {
-    const orderRef = String(req.body?.orderRef || '').trim();
+    const checkoutOrOrderRef = String(req.body?.checkoutRef || req.body?.orderRef || '').trim();
     const orderAccessToken = String(req.body?.orderAccessToken || '').trim();
     const gatewayOrderId = String(req.body?.gatewayOrderId || '').trim();
     const gatewayPaymentId = String(req.body?.gatewayPaymentId || '').trim();
     const gatewaySignature = String(req.body?.gatewaySignature || '').trim();
     const challengeToken = String(req.body?.challengeToken || '').trim();
 
-    if (!orderRef || !gatewayOrderId || !gatewayPaymentId) {
+    if (!checkoutOrOrderRef || !gatewayOrderId || !gatewayPaymentId) {
       res.status(400).json({ error: 'Missing required payment verification details.' });
       return;
     }
 
-    const tokenGrant = verifyOrderAccessToken(orderAccessToken, orderRef);
+    const tokenGrant = verifyOrderAccessToken(orderAccessToken, checkoutOrOrderRef);
     const actorUserId = req.authUser?.id ?? tokenGrant?.userId ?? null;
     if (!actorUserId) {
       res.status(401).json({ error: 'Checkout session expired. Please refresh and try again.' });
       return;
     }
 
-    const order = db
-      .prepare('SELECT * FROM orders WHERE order_ref = ? AND user_id = ?')
-      .get(orderRef, actorUserId) as Record<string, unknown> | undefined;
+    const orders = db
+      .prepare(
+        `
+        SELECT o.*, b.title AS book_title, b.slug AS book_slug
+        FROM orders o
+        JOIN books b ON b.id = o.book_id
+        WHERE (o.checkout_ref = ? OR o.order_ref = ?) AND o.user_id = ?
+        ORDER BY o.id ASC
+      `
+      )
+      .all(checkoutOrOrderRef, checkoutOrOrderRef, actorUserId) as Array<Record<string, unknown>>;
 
-    if (!order) {
+    if (orders.length === 0) {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
 
-    if (order.status === 'paid') {
-      const existingDlToken = createDownloadToken(orderRef, actorUserId, 24 * 60 * 60 * 1000);
+    const buildPurchasedItems = () =>
+      orders.map((row) => {
+        const rowRef = String(row.order_ref);
+        const dlToken = createDownloadToken(rowRef, actorUserId, 24 * 60 * 60 * 1000);
+        return {
+          bookId: Number(row.book_id),
+          title: String(row.book_title || 'WE10X Digital Edition'),
+          slug: String(row.book_slug || ''),
+          orderRef: rowRef,
+          amount: Number(row.amount || 0),
+          downloadUrl: `/api/library/download/${encodeURIComponent(rowRef)}?token=${encodeURIComponent(dlToken)}`,
+        };
+      });
+
+    if (orders.every((o) => o.status === 'paid')) {
+      const purchasedItems = buildPurchasedItems();
       res.json({
         ok: true,
         alreadyPaid: true,
-        orderRef,
-        downloadUrl: `/api/library/download/${encodeURIComponent(orderRef)}?token=${encodeURIComponent(existingDlToken)}`,
+        orderRef: checkoutOrOrderRef,
+        checkoutRef: checkoutOrOrderRef,
+        downloadUrl: purchasedItems[0]?.downloadUrl,
+        purchasedItems,
       });
       return;
     }
 
-    if (order.gateway_order_id !== gatewayOrderId) {
+    if (orders.some((o) => o.gateway_order_id !== gatewayOrderId)) {
       res.status(400).json({ error: 'Gateway order ID mismatch.' });
       return;
     }
 
-    // Prevent payment ID reuse across different orders
+    // Prevent payment ID reuse across different gateway orders
     const duplicatePayment = db
-      .prepare('SELECT id FROM orders WHERE gateway_payment_id = ? AND id != ?')
-      .get(gatewayPaymentId, order.id as number);
+      .prepare(`SELECT id FROM orders WHERE gateway_payment_id = ? AND COALESCE(gateway_order_id, '') != ? LIMIT 1`)
+      .get(gatewayPaymentId, gatewayOrderId);
     if (duplicatePayment) {
       res.status(409).json({ error: 'Duplicate payment reference detected.' });
       return;
     }
 
+    const totalAmount = orders.reduce((sum, o) => sum + Number(o.amount || 0), 0);
+    const gatewayName = String(orders[0].gateway || 'razorpay');
     const rzp = getRazorpayClient();
-    if (order.gateway === 'razorpay') {
+
+    if (gatewayName === 'razorpay') {
       if (!gatewaySignature) {
         res.status(400).json({ error: 'Missing required payment signature.' });
         return;
@@ -1139,10 +1682,9 @@ async function startServer(): Promise<void> {
       }
       const sigOk = verifyRazorpaySignature(gatewayOrderId, gatewayPaymentId, gatewaySignature, rzp.keySecret);
       if (!sigOk) {
-        db.prepare(`UPDATE orders SET status = 'failed', failure_reason = ? WHERE id = ?`).run(
-          'Signature verification failed',
-          order.id as number
-        );
+        db.prepare(
+          `UPDATE orders SET status = 'failed', failure_reason = ? WHERE (checkout_ref = ? OR order_ref = ?) AND user_id = ? AND status != 'paid'`
+        ).run('Signature verification failed', checkoutOrOrderRef, checkoutOrOrderRef, actorUserId);
         res.status(400).json({ error: 'Payment verification failed. Your order was not marked as paid.' });
         return;
       }
@@ -1151,10 +1693,14 @@ async function startServer(): Promise<void> {
       try {
         const payData = await rzp.client.payments.fetch(gatewayPaymentId);
         const validStatus = payData.status === 'captured' || payData.status === 'authorized';
-        if (!validStatus || payData.order_id !== gatewayOrderId || Number(payData.amount) !== (order.amount as number) * 100) {
-          db.prepare(`UPDATE orders SET status = 'failed', failure_reason = ? WHERE id = ?`).run(
+        if (!validStatus || payData.order_id !== gatewayOrderId || Number(payData.amount) !== totalAmount * 100) {
+          db.prepare(
+            `UPDATE orders SET status = 'failed', failure_reason = ? WHERE (checkout_ref = ? OR order_ref = ?) AND user_id = ? AND status != 'paid'`
+          ).run(
             `Gateway status unconfirmed (${payData.status || 'unknown'})`,
-            order.id as number
+            checkoutOrOrderRef,
+            checkoutOrOrderRef,
+            actorUserId
           );
           res.status(400).json({ error: 'Payment was not confirmed as captured by the payment gateway.' });
           return;
@@ -1171,59 +1717,72 @@ async function startServer(): Promise<void> {
     } else {
       // Server-signed Sandbox Gateway verification
       const validChallenge = verifySandboxChallenge(
-        orderRef,
+        checkoutOrOrderRef,
         gatewayOrderId,
-        order.amount as number,
+        totalAmount,
         actorUserId,
         challengeToken
       );
       if (!validChallenge || !gatewayPaymentId.startsWith('pay_sbx_')) {
-        db.prepare(`UPDATE orders SET status = 'failed', failure_reason = ? WHERE id = ?`).run(
-          'Invalid gateway verification token',
-          order.id as number
-        );
+        db.prepare(
+          `UPDATE orders SET status = 'failed', failure_reason = ? WHERE (checkout_ref = ? OR order_ref = ?) AND user_id = ? AND status != 'paid'`
+        ).run('Invalid gateway verification token', checkoutOrOrderRef, checkoutOrOrderRef, actorUserId);
         res.status(400).json({ error: 'Payment verification failed.' });
         return;
       }
     }
 
-    db.prepare(
-      `UPDATE orders SET status = 'paid', gateway_payment_id = ?, failure_reason = NULL, paid_at = datetime('now') WHERE id = ?`
-    ).run(gatewayPaymentId, order.id as number);
+    db.exec('BEGIN');
+    try {
+      db.prepare(
+        `UPDATE orders SET status = 'paid', gateway_payment_id = ?, failure_reason = NULL, paid_at = datetime('now') WHERE (checkout_ref = ? OR order_ref = ?) AND user_id = ?`
+      ).run(gatewayPaymentId, checkoutOrOrderRef, checkoutOrOrderRef, actorUserId);
 
-    // Non-blocking SMTP order confirmation receipt (with 24h direct download link) & Meta CAPI Purchase event
-    const purchasedBook = db
-      .prepare('SELECT title, slug FROM books WHERE id = ?')
-      .get(order.book_id as number) as { title: string; slug: string } | undefined;
+      const couponIdVal = orders[0].coupon_id ? Number(orders[0].coupon_id) : null;
+      const totalCouponDiscount = orders.reduce((sum, o) => sum + Number(o.discount_amount || 0), 0);
+      if (couponIdVal && totalCouponDiscount > 0) {
+        recordCouponUsageOnVerifiedPayment({
+          couponId: couponIdVal,
+          checkoutRef: String(orders[0].checkout_ref || checkoutOrOrderRef),
+          userId: actorUserId,
+          customerEmail: String(orders[0].customer_email || ''),
+          discountAmount: totalCouponDiscount,
+        });
+      }
+      db.exec('COMMIT');
+    } catch (txErr) {
+      db.exec('ROLLBACK');
+      throw txErr;
+    }
+
     const origin = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
-    const bookTitle = purchasedBook?.title || 'WE10X Digital Edition';
-    const orderAmount = Number(order.amount || 0);
-    const customerEmail = String(order.customer_email || '');
-    const customerName = String(order.customer_name || 'Customer');
-    const customerPhone = String(order.customer_phone || '');
-
-    const dlToken = createDownloadToken(orderRef, actorUserId, 24 * 60 * 60 * 1000);
-    const relativeDownloadUrl = `/api/library/download/${encodeURIComponent(orderRef)}?token=${encodeURIComponent(dlToken)}`;
-    const absoluteDownloadUrl = `${origin}${relativeDownloadUrl}`;
+    const purchasedItems = buildPurchasedItems();
+    const firstOrder = orders[0];
+    const customerEmail = String(firstOrder.customer_email || '');
+    const customerName = String(firstOrder.customer_name || 'Customer');
+    const customerPhone = String(firstOrder.customer_phone || '');
+    const bookSummaryTitle = purchasedItems.map((item) => item.title).join(', ');
+    const primaryDownloadUrl = purchasedItems[0]?.downloadUrl || '/library';
 
     void sendOrderConfirmationEmail({
       toEmail: customerEmail,
       customerName,
-      orderRef,
-      bookTitle,
-      amount: orderAmount,
+      orderRef: checkoutOrOrderRef,
+      bookTitle: bookSummaryTitle,
+      amount: totalAmount,
       libraryUrl: `${origin}/library`,
-      downloadUrl: absoluteDownloadUrl,
+      downloadUrl: `${origin}${primaryDownloadUrl}`,
     });
 
-    const purchaseEventId = `pur_${orderRef}`;
+    const purchaseEventId = `pur_${checkoutOrOrderRef}`;
     const metaCtx = getMetaBrowserContext(req);
     void sendMetaCapiEvent({
       eventName: 'Purchase',
       eventId: purchaseEventId,
-      eventSourceUrl: purchasedBook?.slug
-        ? `${origin}/checkout/${encodeURIComponent(purchasedBook.slug)}`
-        : `${origin}/library`,
+      eventSourceUrl:
+        purchasedItems.length === 1 && purchasedItems[0].slug
+          ? `${origin}/checkout/${encodeURIComponent(purchasedItems[0].slug)}`
+          : `${origin}/checkout/cart`,
       clientIp: metaCtx.clientIp,
       userAgent: metaCtx.userAgent,
       fbp: metaCtx.fbp,
@@ -1232,12 +1791,12 @@ async function startServer(): Promise<void> {
       email: customerEmail,
       phone: customerPhone,
       fullName: customerName,
-      value: orderAmount,
+      value: totalAmount,
       currency: 'INR',
-      contentIds: [String(order.book_id)],
-      contentName: bookTitle,
-      numItems: 1,
-      orderId: orderRef,
+      contentIds: purchasedItems.map((item) => String(item.bookId)),
+      contentName: bookSummaryTitle,
+      numItems: purchasedItems.length,
+      orderId: checkoutOrOrderRef,
     });
 
     // Only auto-sign-in newly created guest accounts after payment has been genuinely verified
@@ -1256,23 +1815,28 @@ async function startServer(): Promise<void> {
 
     res.json({
       ok: true,
-      orderRef,
-      downloadUrl: relativeDownloadUrl,
+      orderRef: checkoutOrOrderRef,
+      checkoutRef: checkoutOrOrderRef,
+      totalAmount,
+      downloadUrl: primaryDownloadUrl,
+      purchasedItems,
       customerEmail,
       user: provisionedUser,
       token: provisionedSessionToken,
       metaPurchase: {
         eventId: purchaseEventId,
-        value: orderAmount,
+        value: totalAmount,
         currency: 'INR',
-        contentId: String(order.book_id),
-        contentName: bookTitle,
+        contentId: purchasedItems[0] ? String(purchasedItems[0].bookId) : '',
+        contentIds: purchasedItems.map((item) => String(item.bookId)),
+        contentName: bookSummaryTitle,
+        numItems: purchasedItems.length,
       },
     });
   });
 
   app.post('/api/checkout/mark-status', (req: AuthedRequest, res: Response) => {
-    const orderRef = String(req.body?.orderRef || '').trim();
+    const checkoutOrOrderRef = String(req.body?.checkoutRef || req.body?.orderRef || '').trim();
     const orderAccessToken = String(req.body?.orderAccessToken || '').trim();
     const nextStatus = String(req.body?.status || '').trim();
     const reason = String(req.body?.reason || '').trim().slice(0, 240);
@@ -1283,30 +1847,34 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const tokenGrant = verifyOrderAccessToken(orderAccessToken, orderRef);
+    const tokenGrant = verifyOrderAccessToken(orderAccessToken, checkoutOrOrderRef);
     const actorUserId = req.authUser?.id ?? tokenGrant?.userId ?? null;
     if (!actorUserId) {
       res.status(401).json({ error: 'Checkout authorization required.' });
       return;
     }
 
-    const order = db
-      .prepare('SELECT id, status FROM orders WHERE order_ref = ? AND user_id = ?')
-      .get(orderRef, actorUserId) as { id: number; status: string } | undefined;
+    const orders = db
+      .prepare('SELECT id, status FROM orders WHERE (checkout_ref = ? OR order_ref = ?) AND user_id = ?')
+      .all(checkoutOrOrderRef, checkoutOrOrderRef, actorUserId) as Array<{ id: number; status: string }>;
 
-    if (!order) {
+    if (orders.length === 0) {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
-    if (order.status === 'paid') {
+    if (orders.some((o) => o.status === 'paid')) {
       res.status(409).json({ error: 'Paid orders cannot be modified.' });
       return;
     }
 
-    db.prepare('UPDATE orders SET status = ?, failure_reason = ? WHERE id = ?').run(
+    db.prepare(
+      'UPDATE orders SET status = ?, failure_reason = ? WHERE (checkout_ref = ? OR order_ref = ?) AND user_id = ?'
+    ).run(
       nextStatus,
       reason || (nextStatus === 'cancelled' ? 'Cancelled by customer' : 'Payment declined'),
-      order.id
+      checkoutOrOrderRef,
+      checkoutOrOrderRef,
+      actorUserId
     );
 
     res.json({ ok: true, status: nextStatus });
@@ -1445,7 +2013,10 @@ async function startServer(): Promise<void> {
   // Protected Admin Operations
   app.get('/api/admin/dashboard', requireAdmin, (_req: Request, res: Response) => {
     const bookStats = db
-      .prepare(`SELECT COUNT(*) AS totalBooks, COALESCE(SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END), 0) AS publishedBooks FROM books`)
+      .prepare(
+        `SELECT COUNT(*) AS totalBooks, COALESCE(SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END), 0) AS publishedBooks
+         FROM books WHERE is_combo = 0`
+      )
       .get() as { totalBooks: number; publishedBooks: number };
     const customerStats = db
       .prepare(`SELECT COUNT(*) AS totalCustomers FROM users WHERE role = 'customer'`)
@@ -1462,6 +2033,10 @@ async function startServer(): Promise<void> {
       )
       .get() as { totalOrders: number; paidOrders: number; totalRevenue: number };
 
+    const pendingReviewStats = db
+      .prepare(`SELECT COUNT(*) AS pendingReviews FROM reviews WHERE status = 'pending'`)
+      .get() as { pendingReviews: number };
+
     const recentOrders = db
       .prepare(
         `
@@ -1477,9 +2052,11 @@ async function startServer(): Promise<void> {
     const recentReviews = db
       .prepare(
         `
-        SELECT r.id, r.rating, r.comment, r.status, r.created_at, u.name AS customer_name, b.title AS book_title
+        SELECT r.id, r.rating, r.comment, r.status, r.is_verified_buyer, r.created_at,
+               COALESCE(NULLIF(TRIM(r.reviewer_name), ''), u.name, 'Reader') AS customer_name,
+               b.title AS book_title
         FROM reviews r
-        JOIN users u ON u.id = r.user_id
+        LEFT JOIN users u ON u.id = r.user_id
         JOIN books b ON b.id = r.book_id
         ORDER BY r.id DESC
         LIMIT 6
@@ -1495,6 +2072,7 @@ async function startServer(): Promise<void> {
         totalOrders: orderStats.totalOrders,
         paidOrders: orderStats.paidOrders,
         totalRevenue: orderStats.totalRevenue,
+        pendingReviews: pendingReviewStats.pendingReviews,
       },
       recentOrders,
       recentReviews,
@@ -1508,10 +2086,11 @@ async function startServer(): Promise<void> {
         `
         SELECT b.*,
           COALESCE(ROUND(AVG(CASE WHEN r.status = 'approved' THEN r.rating END), 1), 0) AS avg_rating,
-          COUNT(r.id) AS review_count,
+          COUNT(CASE WHEN r.status = 'approved' THEN r.id END) AS review_count,
           (SELECT COUNT(*) FROM orders o WHERE o.book_id = b.id AND o.status = 'paid') AS sales_count
         FROM books b
         LEFT JOIN reviews r ON r.book_id = b.id
+        WHERE b.is_combo = 0
         GROUP BY b.id
         ORDER BY b.id DESC
       `
@@ -1533,7 +2112,7 @@ async function startServer(): Promise<void> {
     const pageCount = Math.round(Number(req.body?.page_count || 100));
     const published = req.body?.published ? 1 : 0;
     const isBestseller = req.body?.is_bestseller ? 1 : 0;
-    const isCombo = req.body?.is_combo ? 1 : 0;
+    const isCombo = 0;
     let slug = sanitizeSlug(String(req.body?.slug || title));
 
     if (title.length < 3) {
@@ -1621,7 +2200,7 @@ async function startServer(): Promise<void> {
     const published = req.body?.published !== undefined ? (req.body.published ? 1 : 0) : existing.published;
     const isBestseller =
       req.body?.is_bestseller !== undefined ? (req.body.is_bestseller ? 1 : 0) : existing.is_bestseller;
-    const isCombo = req.body?.is_combo !== undefined ? (req.body.is_combo ? 1 : 0) : existing.is_combo;
+    const isCombo = 0;
     const rawSlug = String(req.body?.slug || existing.slug);
     const slug = sanitizeSlug(rawSlug) || existing.slug;
 
@@ -1903,16 +2482,21 @@ async function startServer(): Promise<void> {
     res.json({ ok: true, status });
   });
 
-  // Admin Feedback Moderation
+  // Admin Feedback Moderation (Pending -> Approved / Rejected)
   app.get('/api/admin/reviews', requireAdmin, (_req: Request, res: Response) => {
     const reviews = db
       .prepare(
         `
-        SELECT r.*, u.name AS customer_name, u.email AS customer_email, b.title AS book_title
+        SELECT r.*,
+               COALESCE(NULLIF(TRIM(r.reviewer_name), ''), u.name, 'Reader') AS reviewer_name,
+               COALESCE(NULLIF(TRIM(r.reviewer_name), ''), u.name, 'Reader') AS customer_name,
+               u.email AS customer_email,
+               b.title AS book_title,
+               b.slug AS book_slug
         FROM reviews r
-        JOIN users u ON u.id = r.user_id
+        LEFT JOIN users u ON u.id = r.user_id
         JOIN books b ON b.id = r.book_id
-        ORDER BY r.id DESC
+        ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.id DESC
       `
       )
       .all();
@@ -1921,8 +2505,9 @@ async function startServer(): Promise<void> {
 
   app.patch('/api/admin/reviews/:id/status', requireAdmin, (req: Request, res: Response) => {
     const reviewId = Number(req.params.id);
-    const status = String(req.body?.status || '').trim();
-    if (!['approved', 'hidden'].includes(status)) {
+    const rawStatus = String(req.body?.status || '').trim();
+    const status = rawStatus === 'hidden' ? 'rejected' : rawStatus;
+    if (!['pending', 'approved', 'rejected'].includes(status)) {
       res.status(400).json({ error: 'Invalid review status.' });
       return;
     }
@@ -2134,6 +2719,303 @@ async function startServer(): Promise<void> {
       return;
     }
     res.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // ADMIN COUPON MANAGEMENT CRUD
+  // ---------------------------------------------------------------------------
+  app.get('/api/admin/coupons', requireAdmin, (_req: Request, res: Response) => {
+    const rows = db
+      .prepare(
+        `
+        SELECT c.*,
+               COALESCE((SELECT COUNT(*) FROM coupon_usages cu WHERE cu.coupon_id = c.id), 0) AS actual_used_count,
+               COALESCE((SELECT SUM(cu.discount_amount) FROM coupon_usages cu WHERE cu.coupon_id = c.id), 0) AS total_discount_given
+        FROM coupons c
+        ORDER BY c.id DESC
+      `
+      )
+      .all() as unknown as Array<CouponRow & { actual_used_count: number; total_discount_given: number }>;
+
+    const coupons = rows.map((row) =>
+      serializeCouponRow(
+        { ...row, used_count: Number(row.actual_used_count ?? row.used_count ?? 0) },
+        Number(row.total_discount_given || 0)
+      )
+    );
+    res.json({ coupons });
+  });
+
+  app.post('/api/admin/coupons', requireAdmin, (req: Request, res: Response) => {
+    const code = normalizeCouponCode(String(req.body?.code || ''));
+    const description = String(req.body?.description || '').trim().slice(0, 240);
+    const discountType = String(req.body?.discount_type || '').trim();
+    const discountValue = Math.round(Number(req.body?.discount_value));
+    const minPurchase = Math.max(0, Math.round(Number(req.body?.min_purchase_amount || 0)));
+    const maxDiscountRaw = req.body?.max_discount_amount;
+    const maxDiscount =
+      maxDiscountRaw === null || maxDiscountRaw === undefined || maxDiscountRaw === ''
+        ? null
+        : Math.round(Number(maxDiscountRaw));
+    const expiresAtRaw = String(req.body?.expires_at || '').trim();
+    const expiresAt = expiresAtRaw ? expiresAtRaw : null;
+    const usageLimitRaw = req.body?.usage_limit;
+    const usageLimit =
+      usageLimitRaw === null || usageLimitRaw === undefined || usageLimitRaw === ''
+        ? null
+        : Math.round(Number(usageLimitRaw));
+    const perUserLimitRaw = req.body?.per_user_limit;
+    const perUserLimit =
+      perUserLimitRaw === null || perUserLimitRaw === undefined || perUserLimitRaw === ''
+        ? null
+        : Math.round(Number(perUserLimitRaw));
+    const isActive = req.body?.is_active === false || req.body?.is_active === 0 ? 0 : 1;
+    const eligibleBookIds = serializeEligibleBookIds(
+      Array.isArray(req.body?.eligible_book_ids) ? req.body.eligible_book_ids : []
+    );
+
+    if (!isValidCouponCodeFormat(code)) {
+      res.status(400).json({
+        error: 'Coupon code must be 3–32 characters using letters, numbers, hyphens, or underscores.',
+      });
+      return;
+    }
+    if (discountType !== 'percentage' && discountType !== 'fixed') {
+      res.status(400).json({ error: 'Discount type must be percentage or fixed.' });
+      return;
+    }
+    if (!Number.isFinite(discountValue) || discountValue < 1) {
+      res.status(400).json({ error: 'Discount value must be at least 1.' });
+      return;
+    }
+    if (discountType === 'percentage' && discountValue > 100) {
+      res.status(400).json({ error: 'Percentage discount cannot exceed 100%.' });
+      return;
+    }
+    if (maxDiscount !== null && (!Number.isFinite(maxDiscount) || maxDiscount < 1)) {
+      res.status(400).json({ error: 'Maximum discount limit must be at least ₹1 or left blank.' });
+      return;
+    }
+    if (usageLimit !== null && (!Number.isFinite(usageLimit) || usageLimit < 1)) {
+      res.status(400).json({ error: 'Total usage limit must be at least 1 or left blank.' });
+      return;
+    }
+    if (perUserLimit !== null && (!Number.isFinite(perUserLimit) || perUserLimit < 1)) {
+      res.status(400).json({ error: 'Per-customer limit must be at least 1 or left blank.' });
+      return;
+    }
+
+    const existing = db.prepare('SELECT id FROM coupons WHERE UPPER(code) = ?').get(code);
+    if (existing) {
+      res.status(409).json({ error: `Coupon code "${code}" already exists.` });
+      return;
+    }
+
+    const info = db
+      .prepare(
+        `
+        INSERT INTO coupons (
+          code, description, discount_type, discount_value, min_purchase_amount,
+          max_discount_amount, eligible_book_ids, expires_at, usage_limit, per_user_limit, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `
+      )
+      .run(
+        code,
+        description,
+        discountType,
+        discountValue,
+        minPurchase,
+        maxDiscount,
+        eligibleBookIds,
+        expiresAt,
+        usageLimit,
+        perUserLimit,
+        isActive
+      );
+
+    const created = db
+      .prepare('SELECT * FROM coupons WHERE id = ?')
+      .get(Number(info.lastInsertRowid)) as unknown as CouponRow;
+    res.status(201).json({ coupon: serializeCouponRow(created, 0) });
+  });
+
+  app.put('/api/admin/coupons/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    const existing = db.prepare('SELECT * FROM coupons WHERE id = ?').get(id) as unknown as CouponRow | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Coupon not found.' });
+      return;
+    }
+
+    const code = normalizeCouponCode(String(req.body?.code ?? existing.code));
+    const description = String(req.body?.description ?? existing.description).trim().slice(0, 240);
+    const discountType = String(req.body?.discount_type ?? existing.discount_type).trim();
+    const discountValue = Math.round(Number(req.body?.discount_value ?? existing.discount_value));
+    const minPurchase = Math.max(
+      0,
+      Math.round(Number(req.body?.min_purchase_amount ?? existing.min_purchase_amount))
+    );
+    const maxDiscountRaw = req.body?.max_discount_amount;
+    const maxDiscount =
+      maxDiscountRaw === null || maxDiscountRaw === ''
+        ? null
+        : maxDiscountRaw === undefined
+        ? existing.max_discount_amount
+        : Math.round(Number(maxDiscountRaw));
+    const expiresAtRaw =
+      req.body?.expires_at === undefined ? existing.expires_at : String(req.body?.expires_at || '').trim();
+    const expiresAt = expiresAtRaw ? expiresAtRaw : null;
+    const usageLimitRaw = req.body?.usage_limit;
+    const usageLimit =
+      usageLimitRaw === null || usageLimitRaw === ''
+        ? null
+        : usageLimitRaw === undefined
+        ? existing.usage_limit
+        : Math.round(Number(usageLimitRaw));
+    const perUserLimitRaw = req.body?.per_user_limit;
+    const perUserLimit =
+      perUserLimitRaw === null || perUserLimitRaw === ''
+        ? null
+        : perUserLimitRaw === undefined
+        ? existing.per_user_limit
+        : Math.round(Number(perUserLimitRaw));
+    const isActive =
+      req.body?.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active;
+    const eligibleBookIds =
+      req.body?.eligible_book_ids !== undefined
+        ? serializeEligibleBookIds(req.body.eligible_book_ids)
+        : existing.eligible_book_ids;
+
+    if (!isValidCouponCodeFormat(code)) {
+      res.status(400).json({
+        error: 'Coupon code must be 3–32 characters using letters, numbers, hyphens, or underscores.',
+      });
+      return;
+    }
+    if (discountType !== 'percentage' && discountType !== 'fixed') {
+      res.status(400).json({ error: 'Discount type must be percentage or fixed.' });
+      return;
+    }
+    if (!Number.isFinite(discountValue) || discountValue < 1) {
+      res.status(400).json({ error: 'Discount value must be at least 1.' });
+      return;
+    }
+    if (discountType === 'percentage' && discountValue > 100) {
+      res.status(400).json({ error: 'Percentage discount cannot exceed 100%.' });
+      return;
+    }
+    if (maxDiscount !== null && (!Number.isFinite(maxDiscount) || maxDiscount < 1)) {
+      res.status(400).json({ error: 'Maximum discount limit must be at least ₹1 or left blank.' });
+      return;
+    }
+    if (usageLimit !== null && (!Number.isFinite(usageLimit) || usageLimit < 1)) {
+      res.status(400).json({ error: 'Total usage limit must be at least 1 or left blank.' });
+      return;
+    }
+    if (perUserLimit !== null && (!Number.isFinite(perUserLimit) || perUserLimit < 1)) {
+      res.status(400).json({ error: 'Per-customer limit must be at least 1 or left blank.' });
+      return;
+    }
+
+    const codeConflict = db.prepare('SELECT id FROM coupons WHERE UPPER(code) = ? AND id != ?').get(code, id);
+    if (codeConflict) {
+      res.status(409).json({ error: `Another coupon already uses code "${code}".` });
+      return;
+    }
+
+    db.prepare(
+      `
+      UPDATE coupons
+      SET code = ?, description = ?, discount_type = ?, discount_value = ?,
+          min_purchase_amount = ?, max_discount_amount = ?, eligible_book_ids = ?,
+          expires_at = ?, usage_limit = ?, per_user_limit = ?, is_active = ?,
+          updated_at = datetime('now')
+      WHERE id = ?
+    `
+    ).run(
+      code,
+      description,
+      discountType,
+      discountValue,
+      minPurchase,
+      maxDiscount,
+      eligibleBookIds,
+      expiresAt,
+      usageLimit,
+      perUserLimit,
+      isActive,
+      id
+    );
+
+    const updated = db.prepare('SELECT * FROM coupons WHERE id = ?').get(id) as unknown as CouponRow;
+    res.json({ coupon: serializeCouponRow(updated) });
+  });
+
+  app.patch('/api/admin/coupons/:id/active', requireAdmin, (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    const existing = db.prepare('SELECT id FROM coupons WHERE id = ?').get(id);
+    if (!existing) {
+      res.status(404).json({ error: 'Coupon not found.' });
+      return;
+    }
+    const isActive = req.body?.is_active ? 1 : 0;
+    db.prepare(`UPDATE coupons SET is_active = ?, updated_at = datetime('now') WHERE id = ?`).run(isActive, id);
+    res.json({ ok: true, is_active: Boolean(isActive) });
+  });
+
+  app.delete('/api/admin/coupons/:id', requireAdmin, (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    const existing = db.prepare('SELECT id FROM coupons WHERE id = ?').get(id);
+    if (!existing) {
+      res.status(404).json({ error: 'Coupon not found.' });
+      return;
+    }
+    db.prepare('DELETE FROM coupons WHERE id = ?').run(id);
+    res.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // ADMIN REPORTS, TRACKING ANALYTICS & EXPORTS (EXCEL CSV & PDF)
+  // ---------------------------------------------------------------------------
+  app.get('/api/admin/reports', requireAdmin, (req: Request, res: Response) => {
+    const reports = generateAdminReports({
+      preset: String(req.query.preset || '30d'),
+      from: typeof req.query.from === 'string' ? req.query.from : undefined,
+      to: typeof req.query.to === 'string' ? req.query.to : undefined,
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+    });
+    res.json(reports);
+  });
+
+  app.get('/api/admin/reports/export.csv', requireAdmin, (req: Request, res: Response) => {
+    const preset = String(req.query.preset || '30d');
+    const reports = generateAdminReports({
+      preset,
+      from: typeof req.query.from === 'string' ? req.query.from : undefined,
+      to: typeof req.query.to === 'string' ? req.query.to : undefined,
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+    });
+    const csv = buildReportsCsv(reports);
+    const safePreset = preset.replace(/[^a-z0-9_-]/gi, '');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="we10x-report-${safePreset}.csv"`);
+    res.send(csv);
+  });
+
+  app.get('/api/admin/reports/export.pdf', requireAdmin, (req: Request, res: Response) => {
+    const preset = String(req.query.preset || '30d');
+    const reports = generateAdminReports({
+      preset,
+      from: typeof req.query.from === 'string' ? req.query.from : undefined,
+      to: typeof req.query.to === 'string' ? req.query.to : undefined,
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+    });
+    const pdfBuffer = buildReportsPdfBuffer(reports);
+    const safePreset = preset.replace(/[^a-z0-9_-]/gi, '');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="we10x-report-${safePreset}.pdf"`);
+    res.send(pdfBuffer);
   });
 
   // API 404 fallback

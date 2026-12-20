@@ -5,6 +5,10 @@ export function setMemoryAuthToken(token: string | null): void {
   memoryAuthToken = token;
 }
 
+export function getMemoryAuthToken(): string | null {
+  return memoryAuthToken;
+}
+
 const CATALOG_CHANNEL_NAME = 'we10x_catalog_sync';
 const CATALOG_STORAGE_KEY = 'we10x_catalog_updated_at';
 

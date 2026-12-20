@@ -3,116 +3,143 @@ import type { SiteSettings } from '../types.ts';
 export const FALLBACK_SITE_SETTINGS: SiteSettings = {
   brandName: 'WE10X',
   supportEmail: 'support@we10x.tech',
-  heroKicker: '5-Book AI & Career PDF Bundle · India Edition',
-  heroHeadline: "Save 10+ hours a week at work using AI, even if you're a beginner",
+  heroKicker: 'WE10X Digital Bookstore',
+  heroHeadline: 'Learn More. Grow Faster. Achieve More.',
   heroSubheadline:
-    'Five practical PDF guides on Excel, presentations, LinkedIn growth, interviews, and research—built for Indian professionals and students in simple English.',
-  heroPrimaryCta: 'Buy Now',
-  heroTrustItems: ['Instant PDF download', 'UPI, cards & wallets accepted', '7-day money-back guarantee'],
-  catalogKicker: 'Library Catalog',
-  catalogHeading: 'Choose a guide for this week',
+    'Discover easy-to-read digital books that help you learn new skills, grow your knowledge, and build your future.',
+  heroPrimaryCta: 'Explore Books',
+  heroTrustItems: [
+    'Easy-to-read books',
+    'Affordable prices',
+    'Instant digital access after successful payment',
+    'Learn anytime, anywhere',
+  ],
+  catalogKicker: 'Digital Bookstore',
+  catalogHeading: 'Explore All Books',
   catalogSubtitle:
-    'Every digital edition includes plain-English workflows and copy-paste prompts ready for Indian workplaces.',
-  comboKicker: 'Complete 5-Book Collection',
-  comboSubtitle:
-    'Own five bestselling WE10X digital guides in a single searchable PDF bundle at one calm one-time price.',
+    'Simple, practical digital books built to help you learn real skills on your phone or laptop.',
   principles: [
     {
-      title: 'Read at your own pace',
-      description:
-        'Focused 10-minute chapters you can read offline on your phone or laptop without sitting through long video courses.',
+      title: 'Easy-to-read books',
+      description: 'Written in simple, clear English so you can understand and apply every lesson.',
     },
     {
-      title: 'Copy-paste prompts included',
-      description:
-        'Practical templates designed for real Indian workplace deliverables—spreadsheets, decks, memos, and interviews.',
+      title: 'Affordable prices',
+      description: 'Pay once at simple, budget-friendly prices with no subscriptions.',
     },
     {
-      title: 'Yours in My Library',
-      description:
-        'Pay once with no monthly subscription. Download your verified PDFs anytime from your WE10X account.',
+      title: 'Instant digital access after successful payment',
+      description: 'Download your PDF right after checkout and find it anytime in My Purchases.',
+    },
+    {
+      title: 'Learn anytime, anywhere',
+      description: 'Open on any Android phone, iPhone, tablet, or laptop, even without internet.',
     },
   ],
   faqHeading: 'Frequently Asked Questions',
-  faqSubtitle: 'Clear answers about PDF formats, payments, instant delivery, and the 5-Book Combo.',
+  faqSubtitle: 'Simple answers about our books, payment, and instant PDF downloads.',
   faqs: [
     {
       id: 'faq-1',
-      question: 'What format are the WE10X e-books delivered in?',
+      question: 'What is WE10X?',
       answer:
-        'Every book—and the 5-Book AI Combo—is delivered as a clean, searchable PDF designed for comfortable reading without squinting on small screens.',
+        'WE10X is a digital bookstore. We offer easy-to-read PDF books on practical AI and career skills.',
     },
     {
       id: 'faq-2',
-      question: 'How does delivery work after I pay?',
+      question: 'What types of books are available?',
       answer:
-        'Immediately after your payment is verified, you are shown a confirmation screen with a direct Download PDF button—plus permanent access inside My Library and an email confirmation.',
+        'We publish practical PDF guides on AI for Excel, presentations, interviews, LinkedIn growth, and everyday work skills.',
     },
     {
       id: 'faq-3',
-      question: 'Which devices are supported?',
+      question: 'How can I purchase a book?',
       answer:
-        'Your PDFs work offline on any Android phone, iPhone, iPad, Windows laptop, Mac, or e-reader that opens standard PDF files—no special app required.',
+        'Choose any book and click Buy Now, or add multiple books to your cart and proceed to checkout. Enter your name, email, and phone number to pay.',
     },
     {
       id: 'faq-4',
-      question: 'What is your refund policy?',
+      question: 'How can I make payment?',
       answer:
-        'You are covered by a straightforward 7-day money-back guarantee. If you run into any download issue or feel the guides are not practical for your work, email support@we10x.tech within 7 days with your Order Reference.',
+        'You can pay safely using UPI (Google Pay, PhonePe, Paytm, BHIM), debit or credit cards, wallets, or Netbanking.',
     },
     {
       id: 'faq-5',
-      question: 'What payment options are accepted?',
+      question: 'When will I receive my book?',
       answer:
-        'All major Indian payment methods are supported via Razorpay: UPI (GPay, PhonePe, Paytm, BHIM), debit/credit cards (Visa, Mastercard, RuPay), wallets, and Netbanking.',
+        'You get instant digital access right after successful payment. There is no waiting or shipping.',
     },
     {
       id: 'faq-6',
-      question: 'What language are the books written in?',
+      question: 'How can I download my purchased book?',
       answer:
-        'Every edition is written in clear, simple English tailored for Indian professionals and students—with zero coding jargon or confusing technical terms.',
+        'A Download PDF button appears on your screen right after payment. We also email you a backup link.',
     },
     {
       id: 'faq-7',
-      question: 'How do I get help if I face a payment or download issue?',
+      question: 'Can I read books on my mobile phone?',
       answer:
-        'Reach our support team anytime by emailing support@we10x.tech or messaging our WhatsApp support desk from the footer. Please include your Order Reference or purchase email for quick help.',
+        'Yes. Every book is a clean PDF file that opens easily on any Android phone, iPhone, tablet, or laptop.',
+    },
+    {
+      id: 'faq-8',
+      question: 'Where can I find my purchased books?',
+      answer:
+        'Sign in with your checkout email and open My Purchases from the menu. All your paid books stay saved there.',
+    },
+    {
+      id: 'faq-9',
+      question: 'How can I contact customer support?',
+      answer:
+        'Email support@we10x.tech with your order reference or email address. Our team will help you quickly.',
     },
   ],
   footerTagline:
-    'Calm, practical AI and career digital editions written for working professionals, freelancers, and students across India.',
-  footerDisclaimer: 'Digital PDF editions for personal study and workplace productivity.',
-  termsTitle: 'Terms of Use',
+    'Easy-to-read digital books designed to help you learn new skills, work smarter, and build your future.',
+  footerDisclaimer: 'Digital PDF books for personal learning.',
+  termsTitle: 'Terms and Conditions',
   termsContent:
-    'All digital e-books purchased on WE10X are licensed strictly for individual personal study and workplace application.\n\nRedistribution, public hosting, or commercial resale of downloaded PDF files is prohibited. Each purchase grants permanent access inside your personal WE10X My Library account.',
+    'All digital e-books purchased on WE10X are licensed for your personal learning and everyday work use.\n\nSharing, uploading publicly, or reselling the PDF files is not allowed. Each purchase gives you ongoing download access in your WE10X My Purchases library.',
   privacyTitle: 'Privacy Policy',
   privacyContent:
-    'We collect only the information needed to fulfill your digital book orders and protect your library: your name, email address, optional phone number, order records, and verified reviews.\n\nWe never sell your personal details to third parties. Payment verification is processed securely through our configured payment gateway.',
-  refundTitle: 'Refund Policy',
-  refundContent:
-    'Because digital PDFs are delivered immediately upon verified payment, please review each book description carefully before ordering.\n\nIf you experience any technical download issue or the guide does not match your needs, write to support@we10x.tech within 7 days of purchase with your Order Reference and our team will assist you promptly.',
-  seoHomeTitle: 'WE10X — Practical AI & Career PDF E-Books in India',
+    'We only collect the details needed to deliver your digital books and support your account: your name, email address, phone number, order history, and submitted book reviews.\n\nWe never sell your personal information. Payments are handled securely through Razorpay.',
+  seoHomeTitle: 'WE10X — Learn More. Grow Faster. Achieve More.',
   seoHomeDescription:
-    'Practical step-by-step PDF e-books and the 5-Book AI Combo on Excel, presentations, LinkedIn growth, interviews, and research for Indian professionals.',
-  seoBooksTitle: 'All Digital AI & Career E-Books — WE10X Bookstore',
+    'Discover easy-to-read digital books that help you learn new skills, grow your knowledge, and build your future. Instant digital access after payment.',
+  seoBooksTitle: 'All Books — WE10X Digital Bookstore',
   seoBooksDescription:
-    'Browse all WE10X PDF guides covering Excel formulas, executive slides, LinkedIn outreach, interview prep, and AI research with instant download.',
-  seoComboTitle: '5-Book Complete AI Combo (₹449) — WE10X Collection',
-  seoComboDescription:
-    'Get five bestselling WE10X practical AI PDF guides in one bundle for ₹449—instant private library access and lifetime downloads.',
-  seoFaqTitle: 'FAQ & Customer Support — WE10X Digital Bookstore',
+    'Explore all WE10X digital PDF books at affordable prices with instant download access.',
+  seoFaqTitle: 'Common Questions & Support — WE10X',
   seoFaqDescription:
-    'Find clear answers about WE10X PDF formats, instant payment delivery, re-downloads in My Library, and the 5-Book AI Combo.',
-  seoTermsTitle: 'Terms of Use — WE10X Digital Bookstore',
+    'Clear answers about WE10X PDF formats, instant delivery after payment, payment options, and customer support.',
+  seoTermsTitle: 'Terms and Conditions — WE10X',
   seoTermsDescription:
-    'Read the WE10X digital edition license terms for personal study, workplace application, and permanent My Library access.',
-  seoPrivacyTitle: 'Privacy Policy — WE10X Digital Bookstore',
+    'Read the WE10X digital book license terms for personal learning and My Purchases access.',
+  seoPrivacyTitle: 'Privacy Policy — WE10X',
   seoPrivacyDescription:
-    'Learn how WE10X protects your account details, order records, verified reviews, and private PDF downloads.',
-  seoRefundTitle: 'Refund Policy — WE10X Digital Bookstore',
-  seoRefundDescription:
-    'Review the WE10X 7-day support and refund policy for digital PDF editions and payment inquiries.',
+    'Learn how WE10X handles your order details and protects your personal information.',
   seoKeywords:
-    'AI e-books India, ChatGPT for Excel PDF, AI career guides, WE10X 5-book combo, AI productivity books',
-  seoDefaultOgImage: '/og-we10x-combo.jpg',
+    'WE10X, digital books India, practical AI PDF books, Excel AI guide, career PDF books',
+  seoDefaultOgImage: '/api/covers/cover_excel_ai.svg',
+  marqueeEnabled: true,
+  marqueeText:
+    'Instant PDF download after payment · AI & Productivity Guides · New Love & Relationships Collection now live',
+  marqueeSpeed: 'normal',
+  marqueeLink: '',
+  marqueeBgColor: '#0F1E36',
+  marqueeTextColor: '#FFFFFF',
+  popupEnabled: true,
+  popupTitle: 'New: Love & Relationships Guides',
+  popupBody:
+    'Build real confidence with easy-to-read PDF books on starting conversations, flirting naturally, first dates, and lasting relationships. Instant download after payment.',
+  popupImageUrl: '',
+  popupCouponCode: '',
+  popupCtaText: 'Explore Love Books',
+  popupCtaLink: '/love',
+  popupDismissText: 'Maybe later',
+  popupDelaySeconds: 2,
+  popupFrequency: 'once_per_session',
+  popupBgColor: '#FFFFFF',
+  popupTextColor: '#0F1E36',
+  popupAccentColor: '#C84B17',
 };

@@ -1,45 +1,64 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Download, Search, X } from 'lucide-react';
+import { ArrowRight, Check, Download, Search, ShoppingCart, X } from 'lucide-react';
+import { isAiBook, isLoveBook } from '../lib/collections.ts';
+import { trackBookClick } from '../lib/tracking.ts';
 import type { Book, PurchasedBook, SiteSettings } from '../types.ts';
 import { BookCover } from './BookCover.tsx';
-import { DiscountBadge } from './DiscountBadge.tsx';
 import { StarDisplay } from './StarRating.tsx';
+import { TrackedBookArticle } from './TrackedBookArticle.tsx';
 
 interface BooksCatalogPageProps {
   books: Book[];
   loadingBooks: boolean;
   settings: SiteSettings;
   ownedByBookId: Record<number, PurchasedBook>;
+  cartBookIds: number[];
   onSelectBook: (slug: string) => void;
   onBuyBook: (slug: string) => void;
+  onAddToCart: (bookId: number) => void;
+  onOpenCart: () => void;
   onDownloadOwned: (orderRef: string) => void;
-  onGoCombo: () => void;
+  onGoLoveBooks?: () => void;
 }
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'rating';
+type CollectionFilter = 'all' | 'ai' | 'love';
 
 export function BooksCatalogPage({
   books,
   loadingBooks,
   settings,
   ownedByBookId,
+  cartBookIds,
   onSelectBook,
   onBuyBook,
+  onAddToCart,
+  onOpenCart,
   onDownloadOwned,
-  onGoCombo,
+  onGoLoveBooks,
 }: BooksCatalogPageProps) {
+  const [collection, setCollection] = useState<CollectionFilter>('all');
   const [selectedFilter, setSelectedFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
-  const comboBook = useMemo(() => books.find((b) => Boolean(b.is_combo)) || null, [books]);
-  const bestSellers = useMemo(() => books.filter((b) => Boolean(b.is_bestseller)), [books]);
+  const allIndividualBooks = useMemo(() => books.filter((b) => !b.is_combo), [books]);
+  const individualBooks = useMemo(() => {
+    if (collection === 'ai') return allIndividualBooks.filter(isAiBook);
+    if (collection === 'love') return allIndividualBooks.filter(isLoveBook);
+    return allIndividualBooks;
+  }, [allIndividualBooks, collection]);
+
+  const popularBooks = useMemo(
+    () => individualBooks.filter((b) => Boolean(b.is_bestseller)),
+    [individualBooks]
+  );
 
   const categories = useMemo(() => {
-    const uniqueCats = Array.from(new Set(books.map((b) => b.category)));
+    const uniqueCats = Array.from(new Set(individualBooks.map((b) => b.category)));
     const tabs = ['All'];
-    if (bestSellers.length > 0) {
-      tabs.push('Best Sellers');
+    if (popularBooks.length > 0) {
+      tabs.push('Popular Books');
     }
     for (const cat of uniqueCats) {
       if (!tabs.includes(cat)) {
@@ -47,15 +66,15 @@ export function BooksCatalogPage({
       }
     }
     return tabs;
-  }, [books, bestSellers.length]);
+  }, [individualBooks, popularBooks.length]);
 
   const activeFilter = categories.includes(selectedFilter) ? selectedFilter : 'All';
 
   const filteredBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = books.filter((b) => {
-      if (activeFilter === 'Best Sellers' && !b.is_bestseller) return false;
-      if (activeFilter !== 'All' && activeFilter !== 'Best Sellers') {
+    const list = individualBooks.filter((b) => {
+      if (activeFilter === 'Popular Books' && !b.is_bestseller) return false;
+      if (activeFilter !== 'All' && activeFilter !== 'Popular Books') {
         if (b.category.toLowerCase() !== activeFilter.toLowerCase()) return false;
       }
       if (!q) return true;
@@ -75,40 +94,75 @@ export function BooksCatalogPage({
     }
     if (sortBy === 'rating') {
       return [...list].sort(
-        (a, b) => Number(b.avg_rating || 0) - Number(a.avg_rating || 0) || Number(b.review_count || 0) - Number(a.review_count || 0)
+        (a, b) =>
+          Number(b.avg_rating || 0) - Number(a.avg_rating || 0) ||
+          Number(b.review_count || 0) - Number(a.review_count || 0)
       );
     }
     return list;
-  }, [books, activeFilter, searchQuery, sortBy]);
+  }, [individualBooks, activeFilter, searchQuery, sortBy]);
 
   return (
-    <div className="max-w-[1120px] mx-auto px-5 sm:px-6 py-12 md:py-16">
-      {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 mb-10 border-b border-[#0F1E36]/8">
-        <div className="max-w-[620px]">
-          <p className="text-[13px] font-medium text-[#526071] mb-2">{settings.catalogKicker}</p>
-          <h1 className="font-display text-[2rem] sm:text-[2.6rem] font-medium text-[#0F1E36] leading-[1.14] text-balance mb-3">
-            {settings.catalogHeading}
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 py-8 sm:py-14">
+      <div className="pb-6 sm:pb-8 mb-6 sm:mb-8 border-b border-[#0F1E36]/8 flex flex-col md:flex-row md:items-end justify-between gap-5">
+        <div className="max-w-[640px]">
+          <h1 className="font-display text-[1.75rem] sm:text-[2.4rem] font-medium text-[#0F1E36] leading-tight text-balance mb-2">
+            {settings.catalogHeading || 'Explore All Books'}
           </h1>
-          <p className="text-[15.5px] text-[#526071] leading-relaxed">{settings.catalogSubtitle}</p>
+          <p className="text-[15px] text-[#475569] leading-relaxed">{settings.catalogSubtitle}</p>
         </div>
 
-        {comboBook && (
-          <button
-            type="button"
-            onClick={onGoCombo}
-            className="inline-flex items-center gap-2.5 self-start lg:self-end px-5 py-3 min-h-[44px] rounded-lg border border-[#0F1E36]/15 bg-white hover:border-[#0F1E36]/30 text-[#0F1E36] text-[14px] font-medium transition-colors whitespace-nowrap tabular-nums cursor-pointer"
-          >
-            <span>5-Book Combo &middot; ₹{comboBook.discounted_price}</span>
-            <ArrowRight className="w-4 h-4 text-[#C84B17]" aria-hidden="true" />
-          </button>
-        )}
+        <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-xl w-full sm:w-auto">
+          {(
+            [
+              { id: 'all', label: 'All Books', mobileLabel: 'All Books' },
+              { id: 'ai', label: 'AI Books', mobileLabel: 'AI Books' },
+              { id: 'love', label: 'Love & Relationships', mobileLabel: 'Love' },
+            ] as const
+          ).map((tab) => {
+            const active = collection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setCollection(tab.id);
+                  setSelectedFilter('All');
+                }}
+                className={`px-2 sm:px-3.5 min-h-[44px] sm:min-h-[40px] rounded-lg text-[13px] sm:text-[13.5px] whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center justify-center ${
+                  active
+                    ? tab.id === 'love'
+                      ? 'bg-[#9B2C3E] text-white font-semibold'
+                      : 'bg-white text-[#0F1E36] shadow-xs font-semibold'
+                    : 'text-[#475569] hover:text-[#0F1E36] font-medium'
+                }`}
+              >
+                <span className="sm:hidden">{tab.mobileLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
+      {collection === 'love' && onGoLoveBooks && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#FBF8F5] border border-[#23181B]/10 text-sm text-[#5A494E]">
+          <span>Viewing the separate Love &amp; Relationships collection.</span>
+          <button
+            type="button"
+            onClick={onGoLoveBooks}
+            className="inline-flex items-center gap-1.5 font-semibold text-[#9B2C3E] hover:underline whitespace-nowrap cursor-pointer"
+          >
+            <span>Open Dedicated Love Page</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Filter, Search & Sort Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-9">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 mb-6">
         <div
-          className="inline-flex flex-wrap gap-1 p-1 bg-[#F1F2EE] rounded-lg"
+          className="flex overflow-x-auto gap-1.5 p-1 bg-[#F1F5F9] rounded-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
           aria-label="Filter e-books"
         >
@@ -121,10 +175,10 @@ export function BooksCatalogPage({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSelectedFilter(cat)}
-                className={`px-3.5 py-2 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`px-3.5 min-h-[42px] rounded-lg text-[13.5px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-white text-[#0F1E36] shadow-xs font-semibold'
-                    : 'text-[#526071] hover:text-[#0F1E36]'
+                    : 'text-[#475569] hover:text-[#0F1E36]'
                 }`}
               >
                 {cat}
@@ -133,28 +187,28 @@ export function BooksCatalogPage({
           })}
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative">
+        <div className="grid grid-cols-1 sm:flex items-center gap-2.5">
+          <div className="relative flex-1 sm:flex-initial">
             <Search
-              className="w-4 h-4 text-[#526071] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[#475569] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search titles or topics..."
+              placeholder="Search books..."
               aria-label="Search books"
-              className="w-full sm:w-[240px] pl-9 pr-8 py-2 min-h-[40px] rounded-lg border border-[#0F1E36]/12 bg-white text-[13.5px] text-[#0F1E36] placeholder:text-[#526071]/70 focus:outline-none focus:border-[#0F1E36]"
+              className="w-full sm:w-[220px] pl-9 pr-9 min-h-[44px] rounded-xl border border-[#0F1E36]/12 bg-white text-[16px] sm:text-[14px] text-[#0F1E36] placeholder:text-[#64748B] focus:outline-none focus:border-[#0F1E36]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#526071] hover:text-[#0F1E36] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center text-[#475569] hover:text-[#0F1E36] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -163,9 +217,9 @@ export function BooksCatalogPage({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             aria-label="Sort books"
-            className="px-3.5 py-2 min-h-[40px] rounded-lg border border-[#0F1E36]/12 bg-white text-[13.5px] text-[#0F1E36] focus:outline-none focus:border-[#0F1E36] cursor-pointer"
+            className="px-3.5 min-h-[44px] rounded-xl border border-[#0F1E36]/12 bg-white text-[16px] sm:text-[14px] text-[#0F1E36] focus:outline-none focus:border-[#0F1E36] cursor-pointer"
           >
-            <option value="featured">Sort: Featured</option>
+            <option value="featured">Featured</option>
             <option value="price-asc">Price: Low to High</option>
             <option value="price-desc">Price: High to Low</option>
             <option value="rating">Highest Rated</option>
@@ -173,27 +227,24 @@ export function BooksCatalogPage({
         </div>
       </div>
 
-      {/* Results Count */}
       {!loadingBooks && (
-        <p className="text-[13px] text-[#526071] mb-6 tabular-nums">
-          Showing {filteredBooks.length} {filteredBooks.length === 1 ? 'edition' : 'editions'}
+        <p className="text-[13px] text-[#475569] mb-5 tabular-nums">
+          {filteredBooks.length} {filteredBooks.length === 1 ? 'book' : 'books'}
           {activeFilter !== 'All' ? ` in ${activeFilter}` : ''}
-          {searchQuery.trim() ? ` matching "${searchQuery.trim()}"` : ''}
         </p>
       )}
 
-      {/* Catalog Grid */}
       {loadingBooks ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="bg-white rounded-xl p-5 h-[440px] animate-pulse border border-[#0F1E36]/6" />
+            <div key={n} className="bg-white rounded-2xl p-5 h-[240px] sm:h-[400px] animate-pulse border border-[#0F1E36]/8" />
           ))}
         </div>
       ) : filteredBooks.length === 0 ? (
-        <div className="bg-white border border-[#0F1E36]/8 rounded-xl p-12 text-center">
-          <p className="text-[#0F1E36] font-semibold mb-1">No matching editions found</p>
-          <p className="text-sm text-[#526071] mb-4">
-            Try clearing your search or switching back to All editions.
+        <div className="bg-white border border-[#0F1E36]/10 rounded-2xl p-10 text-center">
+          <p className="text-[#0F1E36] font-semibold mb-1">No books found</p>
+          <p className="text-sm text-[#475569] mb-4">
+            Clear your search or switch back to All books.
           </p>
           <button
             type="button"
@@ -201,120 +252,148 @@ export function BooksCatalogPage({
               setSelectedFilter('All');
               setSearchQuery('');
             }}
-            className="px-4 py-2 rounded-lg bg-[#0F1E36] text-white text-sm font-medium cursor-pointer"
+            className="px-5 min-h-[44px] rounded-xl bg-[#0F1E36] text-white text-sm font-medium cursor-pointer"
           >
-            Show All Editions
+            Show All Books
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {filteredBooks.map((book) => {
             const ownedOrder = ownedByBookId[book.id];
+            const inCart = cartBookIds.includes(book.id);
             const reviewCount = Number(book.review_count || 0);
             const avgRating = Number(book.avg_rating || 0);
 
             return (
-              <article
+              <TrackedBookArticle
                 key={book.id}
-                className="group bg-white border border-[#0F1E36]/8 rounded-xl p-5 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0F1E36]/18"
+                bookId={book.id}
+                source="books"
+                className="group bg-white border border-[#0F1E36]/10 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
               >
-                <div>
+                <div className="flex sm:flex-col items-start gap-4 sm:gap-0">
                   <button
                     type="button"
-                    onClick={() => onSelectBook(book.slug)}
-                    className="w-full text-left block mb-4 cursor-pointer"
+                    onClick={() => {
+                      trackBookClick(book.id, 'books');
+                      onSelectBook(book.slug);
+                    }}
+                    className="w-[96px] sm:w-full shrink-0 text-left block sm:mb-4 cursor-pointer"
                   >
                     <BookCover src={book.cover_path} title={book.title} category={book.category} />
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#526071] mb-2 tabular-nums">
-                    {Boolean(book.is_bestseller) && (
-                      <>
-                        <span className="font-semibold text-[#C84B17]">Best Seller</span>
-                        <span aria-hidden="true">&middot;</span>
-                      </>
-                    )}
-                    <span>{book.category}</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <span>{book.page_count} pages</span>
-                  </div>
+                  <div className="min-w-0 flex-1 w-full">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#64748B] mb-1.5 tabular-nums">
+                      <span>{book.category}</span>
+                      <span aria-hidden="true">&middot;</span>
+                      <span>{book.page_count} pages</span>
+                    </div>
 
-                  <h2 className="text-[16.5px] font-semibold text-[#0F1E36] leading-snug mb-2">
-                    <button
-                      type="button"
-                      onClick={() => onSelectBook(book.slug)}
-                      className="text-left hover:text-[#C84B17] transition-colors cursor-pointer"
-                    >
-                      {book.title}
-                    </button>
-                  </h2>
+                    <h2 className="text-[16px] sm:text-[17px] font-semibold text-[#0F1E36] leading-snug mb-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          trackBookClick(book.id, 'books');
+                          onSelectBook(book.slug);
+                        }}
+                        className="text-left hover:text-[#C84B17] transition-colors cursor-pointer"
+                      >
+                        {book.title}
+                      </button>
+                    </h2>
 
-                  <p className="text-[13.5px] text-[#526071] leading-relaxed line-clamp-2 mb-4">
-                    {book.subtitle || book.description}
-                  </p>
-                </div>
+                    <p className="text-[13.5px] text-[#475569] leading-snug line-clamp-2 mb-2 sm:mb-3">
+                      {book.subtitle || book.description}
+                    </p>
 
-                <div>
-                  <div className="pt-3 border-t border-[#0F1E36]/8 mb-4 flex items-center justify-between text-[12.5px] text-[#526071] tabular-nums">
-                    {reviewCount > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-[#0F1E36]">
+                    {reviewCount > 0 && avgRating > 0 && (
+                      <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0F1E36] tabular-nums">
                         <StarDisplay rating={avgRating} size={13} />
                         <span>
                           {avgRating.toFixed(1)} ({reviewCount})
                         </span>
-                      </span>
-                    ) : (
-                      <span>PDF Digital Edition</span>
+                      </div>
                     )}
+                  </div>
+                </div>
+
+                <div className="pt-3.5 border-t border-[#0F1E36]/8 space-y-3 tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-[22px] sm:text-[20px] font-bold text-[#0F1E36]">
+                        ₹{book.discounted_price}
+                      </span>
+                      {book.original_price > book.discounted_price && (
+                        <span className="text-[13px] text-[#64748B] line-through">
+                          ₹{book.original_price}
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
-                      onClick={() => onSelectBook(book.slug)}
-                      className="font-medium text-[#0F1E36] hover:text-[#C84B17] transition-colors cursor-pointer"
+                      onClick={() => {
+                        trackBookClick(book.id, 'books');
+                        onSelectBook(book.slug);
+                      }}
+                      className="sm:hidden inline-flex items-center min-h-[44px] px-1 text-[13.5px] font-medium text-[#475569] underline underline-offset-4 cursor-pointer"
                     >
                       Details
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                      <span className="text-[19px] font-semibold text-[#0F1E36]">
-                        ₹{book.discounted_price}
-                      </span>
-                      {book.original_price > book.discounted_price && (
-                        <span className="text-[13px] text-[#526071] line-through">
-                          ₹{book.original_price}
-                        </span>
-                      )}
-                      {Boolean(book.is_combo) && (
-                        <DiscountBadge
-                          originalPrice={book.original_price}
-                          discountedPrice={book.discounted_price}
-                          variant="accent"
-                        />
-                      )}
-                    </div>
-
-                    {ownedOrder ? (
+                  {ownedOrder ? (
+                    <button
+                      type="button"
+                      onClick={() => onDownloadOwned(ownedOrder.order_ref)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-5 min-h-[48px] sm:min-h-[44px] rounded-xl bg-[#0F1E36] hover:bg-[#1B3154] active:scale-[0.99] text-white text-[14.5px] font-semibold transition-all whitespace-nowrap cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                      <span>Download PDF</span>
+                    </button>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
-                        onClick={() => onDownloadOwned(ownedOrder.order_ref)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-lg bg-[#0F1E36] hover:bg-[#1B3154] text-white text-[13.5px] font-medium transition-colors whitespace-nowrap cursor-pointer"
+                        onClick={() => {
+                          trackBookClick(book.id, 'books');
+                          if (inCart) onOpenCart();
+                          else onAddToCart(book.id);
+                        }}
+                        className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[48px] sm:min-h-[44px] rounded-xl border text-[13.5px] font-semibold transition-all active:scale-[0.99] whitespace-nowrap cursor-pointer ${
+                          inCart
+                            ? 'border-[#156F44]/30 bg-[#EAF7F0] text-[#156F44]'
+                            : 'border-[#0F1E36]/15 bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F1E36]'
+                        }`}
                       >
-                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Download</span>
+                        {inCart ? (
+                          <>
+                            <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>In Cart</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>Add to Cart</span>
+                          </>
+                        )}
                       </button>
-                    ) : (
+
                       <button
                         type="button"
-                        onClick={() => onBuyBook(book.slug)}
-                        className="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[#C84B17] hover:bg-[#AD3E10] text-white text-[13.5px] font-medium transition-colors whitespace-nowrap cursor-pointer"
+                        onClick={() => {
+                          trackBookClick(book.id, 'books');
+                          onBuyBook(book.slug);
+                        }}
+                        className="inline-flex items-center justify-center px-3 min-h-[48px] sm:min-h-[44px] rounded-xl bg-[#C84B17] hover:bg-[#AD3E10] active:scale-[0.99] text-white text-[14px] font-semibold transition-all whitespace-nowrap cursor-pointer"
                       >
                         Buy Now
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
-              </article>
+              </TrackedBookArticle>
             );
           })}
         </div>

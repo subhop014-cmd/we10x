@@ -52,16 +52,15 @@ export function buildSitemapXml(origin: string): string {
 
   const staticRoutes: Array<{ path: string; changefreq: string; priority: string }> = [
     { path: '/', changefreq: 'weekly', priority: '1.0' },
+    { path: '/love', changefreq: 'weekly', priority: '0.95' },
     { path: '/books', changefreq: 'weekly', priority: '0.9' },
-    { path: '/combo', changefreq: 'weekly', priority: '0.9' },
     { path: '/faq', changefreq: 'monthly', priority: '0.7' },
     { path: '/terms', changefreq: 'yearly', priority: '0.3' },
     { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
-    { path: '/refund', changefreq: 'yearly', priority: '0.3' },
   ];
 
   const publishedBooks = db
-    .prepare(`SELECT slug, updated_at, created_at FROM books WHERE published = 1 ORDER BY is_combo DESC, id ASC`)
+    .prepare(`SELECT slug, updated_at, created_at FROM books WHERE published = 1 AND is_combo = 0 ORDER BY is_bestseller DESC, id ASC`)
     .all() as unknown as Array<{ slug: string; updated_at: string; created_at: string }>;
 
   const urls: string[] = [];
@@ -104,7 +103,7 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
   const siteName = settings.brandName || 'WE10X';
   const defaultOgImage = absoluteUrl(
     cleanOrigin,
-    settings.seoDefaultOgImage || '/og-we10x-combo.jpg'
+    settings.seoDefaultOgImage || '/api/covers/cover_excel_ai.svg'
   );
 
   // Non-indexable private routes
@@ -124,7 +123,7 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
 
   if (cleanPath === '/library' || cleanPath.startsWith('/checkout/')) {
     return {
-      title: cleanPath === '/library' ? `My Library — ${siteName}` : `Secure Checkout — ${siteName}`,
+      title: cleanPath === '/library' ? `My Purchases — ${siteName}` : `Secure Checkout — ${siteName}`,
       description: `Access your verified digital editions and purchases on ${siteName}.`,
       keywords: '',
       canonicalUrl: `${cleanOrigin}${cleanPath}`,
@@ -149,7 +148,7 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
           COUNT(CASE WHEN r.status = 'approved' THEN r.id END) AS review_count
         FROM books b
         LEFT JOIN reviews r ON r.book_id = b.id
-        WHERE b.slug = ? AND b.published = 1
+        WHERE b.slug = ? AND b.published = 1 AND b.is_combo = 0
         GROUP BY b.id
       `
       )
@@ -225,43 +224,30 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
     }
   }
 
-  // Dedicated Combo Page (/combo)
-  if (cleanPath === '/combo') {
-    const combo = db
-      .prepare(`SELECT title, description, discounted_price, cover_path, page_count FROM books WHERE is_combo = 1 AND published = 1 LIMIT 1`)
-      .get() as
-      | { title: string; description: string; discounted_price: number; cover_path: string; page_count: number }
-      | undefined;
-    const canonicalUrl = `${cleanOrigin}/combo`;
-    const ogImage = combo?.cover_path ? absoluteUrl(cleanOrigin, combo.cover_path) : defaultOgImage;
-    const jsonLd: Record<string, unknown>[] = [];
-    if (combo) {
-      jsonLd.push({
-        '@context': 'https://schema.org',
-        '@type': 'Product',
-        name: combo.title,
-        description: settings.seoComboDescription || combo.description,
-        image: ogImage,
-        url: canonicalUrl,
-        offers: {
-          '@type': 'Offer',
-          price: String(combo.discounted_price),
-          priceCurrency: 'INR',
-          availability: 'https://schema.org/InStock',
-          url: canonicalUrl,
-        },
-      });
-    }
+  // Love & Relationships Collection (/love)
+  if (cleanPath === '/love') {
+    const title = `Love & Relationships Guides — ${siteName}`;
+    const description =
+      'Practical, respectful digital guides on building confidence, starting natural conversations, flirting playfully, understanding love, long-distance relationships, and first date confidence.';
+    const ogImage = absoluteUrl(cleanOrigin, '/api/covers/cover_love_talk_art.jpg');
     return {
-      title: settings.seoComboTitle,
-      description: settings.seoComboDescription,
-      keywords: settings.seoKeywords,
-      canonicalUrl,
-      ogType: 'product',
+      title,
+      description,
+      keywords: 'how to talk to girls, flirting guide, understanding love, long-distance love, first date confidence, relationship ebooks',
+      canonicalUrl: `${cleanOrigin}/love`,
+      ogType: 'website',
       ogImage,
       siteName,
       robots: 'index, follow',
-      jsonLd,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: title,
+          description,
+          url: `${cleanOrigin}/love`,
+        },
+      ],
     };
   }
 
@@ -347,29 +333,8 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
       jsonLd: [],
     };
   }
-  if (cleanPath === '/refund') {
-    return {
-      title: settings.seoRefundTitle,
-      description: settings.seoRefundDescription,
-      keywords: '',
-      canonicalUrl: `${cleanOrigin}/refund`,
-      ogType: 'website',
-      ogImage: defaultOgImage,
-      siteName,
-      robots: 'index, follow',
-      jsonLd: [],
-    };
-  }
 
   // Home Page (/)
-  const homeCombo = db
-    .prepare(
-      `SELECT title, description, discounted_price, cover_path FROM books WHERE is_combo = 1 AND published = 1 LIMIT 1`
-    )
-    .get() as
-    | { title: string; description: string; discounted_price: number; cover_path: string }
-    | undefined;
-
   const homeJsonLd: Record<string, unknown>[] = [
     {
       '@context': 'https://schema.org',
@@ -387,27 +352,6 @@ export function resolveSeoForPath(pathname: string, origin: string): ResolvedSeo
       description: settings.seoHomeDescription,
     },
   ];
-
-  if (homeCombo) {
-    homeJsonLd.push({
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: homeCombo.title,
-      description: settings.seoHomeDescription || homeCombo.description,
-      image: defaultOgImage,
-      brand: {
-        '@type': 'Brand',
-        name: siteName,
-      },
-      offers: {
-        '@type': 'Offer',
-        price: String(homeCombo.discounted_price),
-        priceCurrency: 'INR',
-        availability: 'https://schema.org/InStock',
-        url: `${cleanOrigin}/`,
-      },
-    });
-  }
 
   return {
     title: settings.seoHomeTitle,

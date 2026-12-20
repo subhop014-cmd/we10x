@@ -78,7 +78,6 @@ const SCOPE_LABELS: Record<SnippetScope, string> = {
   all: 'All Storefront Pages',
   home: 'Home Page',
   books: 'Books Catalog',
-  combo: '5-Book Combo Page',
   book: 'Book Detail Pages',
   checkout: 'Checkout Page',
   faq: 'FAQ Page',
@@ -591,7 +590,7 @@ export function AdminIntegrationsPanel({
                   checked={smtp.sendOrderConfirmation}
                   onChange={(e) => setSmtp({ ...smtp, sendOrderConfirmation: e.target.checked })}
                 />
-                <span>Automatically email order confirmation &amp; My Library link after verified payment</span>
+                <span>Automatically email order confirmation &amp; My Purchases link after verified payment</span>
               </label>
               <label className="flex items-center gap-2.5 text-sm text-[#0F1E36] cursor-pointer">
                 <input

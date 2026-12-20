@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
   BookOpen,
   Code2,
   Edit3,
@@ -15,6 +16,7 @@ import {
   Settings,
   ShoppingBag,
   Star,
+  Tag,
   Trash2,
   Upload,
   Users,
@@ -22,7 +24,9 @@ import {
 import { apiFetch, setMemoryAuthToken } from '../lib/api.ts';
 import type { AdminCustomer, AdminDashboardStats, Book, OrderRecord, Review, User } from '../types.ts';
 import { AdminAccountSettings } from './AdminAccountSettings.tsx';
+import { AdminCouponsPanel } from './AdminCouponsPanel.tsx';
 import { AdminIntegrationsPanel } from './AdminIntegrationsPanel.tsx';
+import { AdminReportsPanel } from './AdminReportsPanel.tsx';
 import { AdminSiteContentEditor } from './AdminSiteContentEditor.tsx';
 import { BookCover } from './BookCover.tsx';
 import { StarDisplay } from './StarRating.tsx';
@@ -34,7 +38,9 @@ interface AdminDashboardProps {
 
 type AdminTab =
   | 'overview'
+  | 'reports'
   | 'books'
+  | 'coupons'
   | 'content'
   | 'integrations'
   | 'orders'
@@ -64,6 +70,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
   const [orderFilter, setOrderFilter] = useState<string>('all');
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
   // Book create/edit modal
   const [bookModalOpen, setBookModalOpen] = useState(false);
@@ -81,7 +88,6 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
   const [formPages, setFormPages] = useState('100');
   const [formPublished, setFormPublished] = useState(true);
   const [formBestseller, setFormBestseller] = useState(false);
-  const [formCombo, setFormCombo] = useState(false);
   const [bookSaving, setBookSaving] = useState(false);
   const [bookFormError, setBookFormError] = useState<string | null>(null);
 
@@ -202,7 +208,6 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
     setFormPages('100');
     setFormPublished(true);
     setFormBestseller(false);
-    setFormCombo(false);
     setBookFormError(null);
     setBookModalOpen(true);
   }
@@ -222,7 +227,6 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
     setFormPages(String(book.page_count));
     setFormPublished(Boolean(book.published));
     setFormBestseller(Boolean(book.is_bestseller));
-    setFormCombo(Boolean(book.is_combo));
     setBookFormError(null);
     setBookModalOpen(true);
   }
@@ -248,7 +252,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
         page_count: Math.max(1, Math.round(Number(formPages) || 100)),
         published: formPublished,
         is_bestseller: formBestseller,
-        is_combo: formCombo,
+        is_combo: false,
       };
       if (editingBook) {
         await apiFetch(`/api/admin/books/${editingBook.id}`, {
@@ -302,7 +306,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
       });
       setActionNotice({
         type: 'ok',
-        text: `"${book.title}" ${nextVal ? 'marked as Best Seller' : 'removed from Best Sellers'} — live on storefront.`,
+        text: `"${book.title}" ${nextVal ? 'marked as Popular Book' : 'removed from Popular Books'} — live on storefront.`,
       });
       await loadAllAdminData();
       onCatalogUpdated();
@@ -363,15 +367,19 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
     }
   }
 
-  async function handleViewCustomerOrders(customer: AdminCustomer) {
+  async function handleViewCustomerOrdersById(customerId: number) {
     try {
       const data = await apiFetch<{ customer: AdminCustomer; orders: OrderRecord[] }>(
-        `/api/admin/customers/${customer.id}/orders`
+        `/api/admin/customers/${customerId}/orders`
       );
       setSelectedCustomer(data);
     } catch (err) {
       setActionNotice({ type: 'err', text: err instanceof Error ? err.message : 'Could not load orders.' });
     }
+  }
+
+  async function handleViewCustomerOrders(customer: AdminCustomer) {
+    await handleViewCustomerOrdersById(customer.id);
   }
 
   function openEditCustomerModal(customer: AdminCustomer) {
@@ -404,7 +412,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
     }
   }
 
-  async function handleReviewStatus(reviewId: number, status: 'approved' | 'hidden') {
+  async function handleReviewStatus(reviewId: number, status: 'approved' | 'rejected') {
     try {
       await apiFetch(`/api/admin/reviews/${reviewId}/status`, {
         method: 'PATCH',
@@ -462,7 +470,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
           </h1>
           <p className="text-xs text-[#526071] mb-6">
             {needsSetup
-              ? 'Create the primary administrator account to manage books, combos, orders, and reviews.'
+              ? 'Create the primary administrator account to manage books, orders, and reviews.'
               : 'Restricted to authorized WE10X store administrators.'}
           </p>
 
@@ -478,7 +486,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                   required
                   value={authName}
                   onChange={(e) => setAuthName(e.target.value)}
-                  className="w-full min-h-[44px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
+                  className="w-full min-h-[46px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-[16px] sm:text-sm text-[#0F1E36]"
                 />
               </div>
             )}
@@ -494,7 +502,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
                 placeholder="support@we10x.tech"
-                className="w-full min-h-[44px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
+                className="w-full min-h-[46px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-[16px] sm:text-sm text-[#0F1E36]"
               />
             </div>
 
@@ -510,7 +518,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                 value={authPassword}
                 onChange={(e) => setAuthPassword(e.target.value)}
                 placeholder={needsSetup ? 'Minimum 8 characters' : 'Enter password'}
-                className="w-full min-h-[44px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-sm text-[#0F1E36]"
+                className="w-full min-h-[46px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3.5 text-[16px] sm:text-sm text-[#0F1E36]"
               />
             </div>
 
@@ -540,34 +548,34 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
   return (
     <div className="min-h-screen bg-[#F8F8F6] text-[#0F1E36]">
       {/* Calm Admin Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-[#0F1E36]/8">
-        <div className="max-w-[1200px] mx-auto px-5 h-[72px] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+      <header className="sticky top-0 z-30 bg-white border-b border-[#0F1E36]/8 print:hidden">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-5 h-[64px] sm:h-[72px] flex items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
             <img
               src="/assets/aistudio/we10x-logo-transparent.png"
               alt="WE10X"
-              className="h-9 sm:h-10 w-auto object-contain"
+              className="h-8 sm:h-10 w-auto object-contain shrink-0"
             />
-            <span className="text-xs font-medium text-[#526071] border-l border-[#0F1E36]/15 pl-3">
+            <span className="hidden sm:inline-block text-xs font-medium text-[#526071] border-l border-[#0F1E36]/15 pl-3">
               Admin Workspace
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 onCatalogUpdated();
                 onExitAdmin();
               }}
-              className="px-3.5 py-2 rounded-lg border border-[#0F1E36]/15 text-xs font-medium text-[#0F1E36] hover:bg-[#F1F2EE] whitespace-nowrap cursor-pointer"
+              className="px-3 sm:px-3.5 min-h-[42px] rounded-lg border border-[#0F1E36]/15 text-xs font-medium text-[#0F1E36] hover:bg-[#F1F2EE] whitespace-nowrap cursor-pointer"
             >
-              View Storefront
+              Storefront
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F1E36] hover:bg-[#1B3154] text-xs font-medium text-white whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 min-h-[42px] rounded-lg bg-[#0F1E36] hover:bg-[#1B3154] text-xs font-medium text-white whitespace-nowrap cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
@@ -575,20 +583,29 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
         </div>
       </header>
 
-      <div className="max-w-[1200px] mx-auto px-5 py-8">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-5 py-6 sm:py-8 print:py-2 print:px-0">
         {/* Admin Tab Bar */}
         <nav
-          className="inline-flex flex-wrap gap-1 p-1 bg-[#F1F2EE] rounded-lg mb-7"
+          className="flex overflow-x-auto no-scrollbar sm:inline-flex sm:flex-wrap gap-1 p-1 bg-[#F1F2EE] rounded-lg mb-6 sm:mb-7 print:hidden"
           aria-label="Admin sections"
         >
           {[
             { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+            { id: 'reports', label: 'Reports', icon: BarChart3 },
             { id: 'books', label: `Books (${books.length})`, icon: BookOpen },
-            { id: 'content', label: 'Site Content', icon: Globe },
-            { id: 'integrations', label: 'SMTP & Integrations', icon: Code2 },
+            { id: 'coupons', label: 'Coupons', icon: Tag },
             { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
             { id: 'customers', label: `Customers (${customers.length})`, icon: Users },
-            { id: 'reviews', label: `Reviews (${reviews.length})`, icon: MessageSquare },
+            {
+              id: 'reviews',
+              label:
+                reviews.filter((r) => r.status === 'pending').length > 0
+                  ? `Reviews (${reviews.filter((r) => r.status === 'pending').length} pending)`
+                  : `Reviews (${reviews.length})`,
+              icon: MessageSquare,
+            },
+            { id: 'content', label: 'Site Content', icon: Globe },
+            { id: 'integrations', label: 'SMTP & Integrations', icon: Code2 },
             { id: 'account', label: 'Account', icon: Settings },
           ].map((item) => {
             const Icon = item.icon;
@@ -611,7 +628,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
 
         {actionNotice && (
           <div
-            className={`mb-6 px-4 py-3 rounded-lg border text-sm font-medium flex items-center justify-between ${
+            className={`mb-6 px-4 py-3 rounded-lg border text-sm font-medium flex items-center justify-between print:hidden ${
               actionNotice.type === 'ok'
                 ? 'bg-[#EAF7F0] border-[#156F44]/20 text-[#156F44]'
                 : 'bg-red-50 border-red-200 text-red-800'
@@ -674,6 +691,11 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                         </div>
                         <div className="text-right tabular-nums shrink-0">
                           <p className="font-semibold text-[#0F1E36]">₹{ord.amount}</p>
+                          {ord.coupon_code && Number(ord.discount_amount || 0) > 0 && (
+                            <p className="text-[11px] text-[#156F44] font-medium">
+                              {ord.coupon_code} (-₹{ord.discount_amount})
+                            </p>
+                          )}
                           <p className="text-xs capitalize text-[#526071]">{ord.status}</p>
                         </div>
                       </div>
@@ -699,7 +721,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                         </div>
                         <p className="text-sm text-[#0F1E36] line-clamp-2">{rev.comment}</p>
                         <p className="text-xs text-[#526071] mt-1">
-                          {rev.customer_name} &middot; {rev.book_title}
+                          {rev.reviewer_name || rev.customer_name} &middot; {rev.book_title}
                         </p>
                       </div>
                     ))}
@@ -710,14 +732,25 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
           </div>
         )}
 
+        {/* REPORTS & ANALYTICS TAB */}
+        {tab === 'reports' && (
+          <AdminReportsPanel
+            onSelectCustomer={(customerId) => handleViewCustomerOrdersById(customerId)}
+            onNotice={setActionNotice}
+          />
+        )}
+
+        {/* COUPONS TAB */}
+        {tab === 'coupons' && <AdminCouponsPanel books={books} onNotice={setActionNotice} />}
+
         {/* BOOKS TAB */}
         {tab === 'books' && (
           <div>
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
               <div>
-                <h1 className="font-display text-2xl font-medium text-[#0F1E36]">Manage Books &amp; Combos</h1>
+                <h1 className="font-display text-2xl font-medium text-[#0F1E36]">Manage Books</h1>
                 <p className="text-sm text-[#526071]">
-                  Every edit, Best Seller toggle, cover (recommended 1024 &times; 1536 px, 2:3 vertical), or price change updates the live storefront immediately.
+                  Every edit, Popular Book toggle, cover (recommended 1024 &times; 1536 px, 2:3 vertical), or price change updates the live storefront immediately.
                 </p>
               </div>
               <button
@@ -741,15 +774,9 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-xs mb-1">
-                        {Boolean(book.is_combo) && (
-                          <>
-                            <span className="font-semibold text-[#0F1E36]">Combo Bundle</span>
-                            <span aria-hidden="true">&middot;</span>
-                          </>
-                        )}
                         {Boolean(book.is_bestseller) && (
                           <>
-                            <span className="font-semibold text-[#C84B17]">Best Seller</span>
+                            <span className="font-semibold text-[#C84B17]">Popular Book</span>
                             <span aria-hidden="true">&middot;</span>
                           </>
                         )}
@@ -794,7 +821,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                       }`}
                     >
                       <Star className={`w-3.5 h-3.5 ${book.is_bestseller ? 'fill-current' : ''}`} />
-                      <span>{book.is_bestseller ? 'Best Seller' : 'Mark Best Seller'}</span>
+                      <span>{book.is_bestseller ? 'Popular Book' : 'Mark Popular'}</span>
                     </button>
 
                     <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#0F1E36]/15 text-xs font-medium text-[#0F1E36] hover:bg-[#F1F2EE] cursor-pointer">
@@ -948,7 +975,14 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                             </div>
                           </td>
                           <td className="py-3 px-4 text-[#0F1E36]">{ord.book_title}</td>
-                          <td className="py-3 px-4 font-semibold">₹{ord.amount}</td>
+                          <td className="py-3 px-4">
+                            <span className="font-semibold text-[#0F1E36]">₹{ord.amount}</span>
+                            {ord.coupon_code && Number(ord.discount_amount || 0) > 0 && (
+                              <div className="text-[11px] font-medium text-[#156F44]">
+                                {ord.coupon_code} (-₹{ord.discount_amount})
+                              </div>
+                            )}
+                          </td>
                           <td className="py-3 px-4">
                             <span className="text-xs font-medium capitalize text-[#0F1E36]">
                               {ord.status}
@@ -1061,64 +1095,114 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
         {/* FEEDBACK MODERATION TAB */}
         {tab === 'reviews' && (
           <div>
-            <h1 className="font-display text-2xl font-medium text-[#0F1E36] mb-5">Reader Feedback</h1>
-            {reviews.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+              <div>
+                <h1 className="font-display text-2xl font-medium text-[#0F1E36]">Customer Reviews</h1>
+                <p className="text-sm text-[#526071]">
+                  Approve submitted customer reviews to publish them on book pages and the homepage, or reject them.
+                </p>
+              </div>
+              <div className="inline-flex flex-wrap gap-1 p-1 bg-[#F1F2EE] rounded-lg">
+                {(['all', 'pending', 'approved', 'rejected'] as const).map((statusOption) => {
+                  const count =
+                    statusOption === 'all'
+                      ? reviews.length
+                      : reviews.filter((r) => r.status === statusOption).length;
+                  return (
+                    <button
+                      key={statusOption}
+                      type="button"
+                      onClick={() => setReviewFilter(statusOption)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium capitalize cursor-pointer ${
+                        reviewFilter === statusOption
+                          ? 'bg-white text-[#0F1E36] shadow-xs font-semibold'
+                          : 'text-[#526071]'
+                      }`}
+                    >
+                      {statusOption} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {reviews.filter((r) => reviewFilter === 'all' || r.status === reviewFilter).length === 0 ? (
               <div className="bg-white border border-[#0F1E36]/8 rounded-xl p-8 text-center text-sm text-[#526071]">
-                No verified customer reviews have been submitted yet.
+                {reviews.length === 0
+                  ? 'No customer reviews have been submitted yet.'
+                  : `No ${reviewFilter} reviews found.`}
               </div>
             ) : (
               <div className="space-y-4">
-                {reviews.map((rev) => (
-                  <article
-                    key={rev.id}
-                    className="bg-white border border-[#0F1E36]/8 rounded-xl p-5 flex flex-col sm:flex-row justify-between gap-4"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2.5 mb-2">
-                        <StarDisplay rating={rev.rating} size={14} />
-                        <span className="text-xs font-semibold text-[#0F1E36]">{rev.book_title}</span>
-                        <span
-                          className={`text-xs font-medium capitalize ${
-                            rev.status === 'approved' ? 'text-[#156F44]' : 'text-amber-700'
-                          }`}
-                        >
-                          {rev.status}
-                        </span>
+                {reviews
+                  .filter((r) => reviewFilter === 'all' || r.status === reviewFilter)
+                  .map((rev) => (
+                    <article
+                      key={rev.id}
+                      className="bg-white border border-[#0F1E36]/8 rounded-xl p-5 flex flex-col sm:flex-row justify-between gap-4"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2.5 mb-2">
+                          <StarDisplay rating={rev.rating} size={14} />
+                          <span className="text-xs font-semibold text-[#0F1E36]">{rev.book_title}</span>
+                          <span
+                            className={`text-xs font-semibold capitalize ${
+                              rev.status === 'approved'
+                                ? 'text-[#156F44]'
+                                : rev.status === 'rejected'
+                                ? 'text-red-700'
+                                : 'text-amber-700'
+                            }`}
+                          >
+                            {rev.status}
+                          </span>
+                          {Boolean(rev.is_verified_buyer) && (
+                            <span className="text-[11px] font-medium text-[#156F44]">
+                              &middot; Verified Buyer
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-[#0F1E36] mb-2">{rev.comment}</p>
+                        <p className="text-xs text-[#526071] tabular-nums">
+                          By <strong className="text-[#0F1E36]">{rev.reviewer_name || rev.customer_name}</strong>
+                          {rev.customer_email ? ` (${rev.customer_email})` : ''} &middot;{' '}
+                          {new Date(rev.created_at + 'Z').toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </p>
                       </div>
-                      <p className="text-sm text-[#0F1E36] mb-2">{rev.comment}</p>
-                      <p className="text-xs text-[#526071]">
-                        By {rev.customer_name} ({rev.customer_email})
-                      </p>
-                    </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {rev.status === 'approved' ? (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {rev.status !== 'approved' && (
+                          <button
+                            type="button"
+                            onClick={() => handleReviewStatus(rev.id, 'approved')}
+                            className="px-3.5 py-2 rounded-lg bg-[#156F44] hover:bg-[#105735] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {rev.status !== 'rejected' && (
+                          <button
+                            type="button"
+                            onClick={() => handleReviewStatus(rev.id, 'rejected')}
+                            className="px-3.5 py-2 rounded-lg border border-[#0F1E36]/15 text-xs font-medium text-[#0F1E36] hover:bg-[#F1F2EE] cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleReviewStatus(rev.id, 'hidden')}
-                          className="px-3 py-1.5 rounded-lg border border-[#0F1E36]/15 text-xs font-medium text-[#0F1E36] hover:bg-[#F1F2EE] cursor-pointer"
+                          onClick={() => handleDeleteReview(rev.id)}
+                          className="px-3.5 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium cursor-pointer"
                         >
-                          Hide
+                          Delete
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleReviewStatus(rev.id, 'approved')}
-                          className="px-3 py-1.5 rounded-lg bg-[#156F44] text-white text-xs font-medium cursor-pointer"
-                        >
-                          Approve
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteReview(rev.id)}
-                        className="px-3 py-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium cursor-pointer"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                      </div>
+                    </article>
+                  ))}
               </div>
             )}
           </div>
@@ -1188,7 +1272,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                     required
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
-                    placeholder="Productivity / Career / Combo Bundle"
+                    placeholder="Productivity / Career"
                     className="w-full min-h-[42px] rounded-lg border border-[#0F1E36]/15 bg-[#F8F8F6] px-3 text-sm"
                   />
                 </div>
@@ -1324,16 +1408,7 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                     checked={formBestseller}
                     onChange={(e) => setFormBestseller(e.target.checked)}
                   />
-                  <span>Mark as Best Seller</span>
-                </label>
-
-                <label className="flex items-center gap-2.5 text-sm text-[#0F1E36] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formCombo}
-                    onChange={(e) => setFormCombo(e.target.checked)}
-                  />
-                  <span>Feature as Combo Bundle spotlight</span>
+                  <span>Mark as Popular Book</span>
                 </label>
               </div>
 
@@ -1401,6 +1476,11 @@ export function AdminDashboard({ onExitAdmin, onCatalogUpdated }: AdminDashboard
                     </div>
                     <div className="text-right">
                       <p className="font-semibold text-[#0F1E36]">₹{ord.amount}</p>
+                      {ord.coupon_code && Number(ord.discount_amount || 0) > 0 && (
+                        <p className="text-[11px] font-medium text-[#156F44]">
+                          {ord.coupon_code} (-₹{ord.discount_amount})
+                        </p>
+                      )}
                       <p className="text-xs capitalize font-medium">{ord.status}</p>
                     </div>
                   </div>

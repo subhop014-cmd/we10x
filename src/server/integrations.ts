@@ -400,11 +400,11 @@ export async function sendOrderConfirmationEmail(params: {
       replyTo: cfg.replyTo || cfg.fromEmail || cfg.username,
       to: params.toEmail,
       subject: `Your WE10X e-book is ready: ${params.bookTitle} (${params.orderRef})`,
-      text: `Hi ${params.customerName},\n\nThank you for your purchase!\n\nOrder Reference: ${params.orderRef}\nEdition: ${params.bookTitle}\nAmount Paid: INR ${params.amount}\n\nDirect Download Link (valid 24 hours):\n${directDownload}\n\nPermanent My Library Access:\n${params.libraryUrl}\n\n— ${cfg.fromName}`,
+      text: `Hi ${params.customerName},\n\nThank you for your purchase!\n\nOrder Reference: ${params.orderRef}\nEdition: ${params.bookTitle}\nAmount Paid: INR ${params.amount}\n\nDirect Download Link (valid 24 hours):\n${directDownload}\n\nPermanent My Purchases Access:\n${params.libraryUrl}\n\n— ${cfg.fromName}`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;color:#0F1E36;line-height:1.65;">
           <h2 style="margin:0 0 10px;">Thank you for your order, ${escapeHtml(params.customerName)}</h2>
-          <p>Your payment has been verified. Click the button below to download your PDF right now, or visit <strong>My Library</strong> anytime.</p>
+          <p>Your payment has been verified. Click the button below to download your PDF right now, or visit <strong>My Purchases</strong> anytime.</p>
           <div style="background:#F8F8F6;border:1px solid #E5E7EB;border-radius:10px;padding:16px;margin:18px 0;">
             <p style="margin:0 0 6px;"><strong>Edition:</strong> ${escapeHtml(params.bookTitle)}</p>
             <p style="margin:0 0 6px;"><strong>Order Reference:</strong> ${escapeHtml(params.orderRef)}</p>
@@ -414,7 +414,7 @@ export async function sendOrderConfirmationEmail(params: {
             <a href="${escapeHtml(directDownload)}" style="display:inline-block;background:#C84B17;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">Download Your PDF Now</a>
           </p>
           <p style="font-size:13px;color:#526071;">
-            Or open <a href="${escapeHtml(params.libraryUrl)}" style="color:#0052CC;font-weight:600;">My Library</a> for anytime access. Direct download link stays active for 24 hours.
+            Or open <a href="${escapeHtml(params.libraryUrl)}" style="color:#0052CC;font-weight:600;">My Purchases</a> for anytime access. Direct download link stays active for 24 hours.
           </p>
           <p style="color:#526071;font-size:12px;margin-top:24px;">Need help? Reply directly to this email.</p>
         </div>
@@ -444,7 +444,7 @@ export async function sendWelcomeEmail(params: {
         <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#0F1E36;line-height:1.65;">
           <h2 style="margin:0 0 10px;">Welcome, ${escapeHtml(params.customerName)}</h2>
           <p>Your account is ready. Any digital editions you purchase will stay permanently accessible in your library.</p>
-          <p><a href="${escapeHtml(params.libraryUrl)}" style="display:inline-block;background:#0F1E36;color:#FFFFFF;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;">Visit My Library</a></p>
+          <p><a href="${escapeHtml(params.libraryUrl)}" style="display:inline-block;background:#0F1E36;color:#FFFFFF;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;">Visit My Purchases</a></p>
         </div>
       `,
     });
@@ -527,7 +527,7 @@ export function saveGoogleKitConfig(input: Partial<GoogleKitConfig>): GoogleKitC
 // -----------------------------------------------------------------------------
 const VALID_LOCATIONS = new Set<SnippetLocation>(['head', 'body_start', 'body_end']);
 const VALID_TYPES = new Set<SnippetType>(['html', 'script', 'css']);
-const VALID_SCOPES = new Set<SnippetScope>(['all', 'home', 'books', 'combo', 'book', 'checkout', 'faq']);
+const VALID_SCOPES = new Set<SnippetScope>(['all', 'home', 'books', 'book', 'checkout', 'faq']);
 
 export function getCodeSnippets(): CodeSnippet[] {
   const parsed = readSettingJson<CodeSnippet[]>(CODE_SNIPPETS_KEY);

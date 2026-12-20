@@ -56,6 +56,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_ref TEXT NOT NULL UNIQUE,
+    checkout_ref TEXT DEFAULT NULL,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
     customer_name TEXT NOT NULL,
@@ -65,7 +66,7 @@ db.exec(`
     currency TEXT NOT NULL DEFAULT 'INR',
     gateway TEXT NOT NULL DEFAULT 'razorpay',
     gateway_order_id TEXT DEFAULT NULL,
-    gateway_payment_id TEXT DEFAULT NULL UNIQUE,
+    gateway_payment_id TEXT DEFAULT NULL,
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'cancelled')),
     failure_reason TEXT DEFAULT NULL,
     download_count INTEGER NOT NULL DEFAULT 0,
@@ -77,15 +78,20 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    user_id INTEGER DEFAULT NULL REFERENCES users(id) ON DELETE SET NULL,
+    order_id INTEGER DEFAULT NULL REFERENCES orders(id) ON DELETE SET NULL,
+    reviewer_name TEXT NOT NULL DEFAULT '',
     rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
     comment TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'hidden')),
+    is_verified_buyer INTEGER NOT NULL DEFAULT 0 CHECK (is_verified_buyer IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(book_id, user_id)
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_book_user
+    ON reviews(book_id, user_id)
+    WHERE user_id IS NOT NULL;
 
   CREATE TABLE IF NOT EXISTS site_settings (
     key TEXT PRIMARY KEY,
@@ -99,7 +105,91 @@ db.exec(`
     book_slug TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS coupons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    discount_type TEXT NOT NULL CHECK (discount_type IN ('percentage', 'fixed')),
+    discount_value INTEGER NOT NULL CHECK (discount_value >= 1),
+    min_purchase_amount INTEGER NOT NULL DEFAULT 0 CHECK (min_purchase_amount >= 0),
+    max_discount_amount INTEGER DEFAULT NULL CHECK (max_discount_amount IS NULL OR max_discount_amount >= 1),
+    eligible_book_ids TEXT NOT NULL DEFAULT '',
+    expires_at TEXT DEFAULT NULL,
+    usage_limit INTEGER DEFAULT NULL CHECK (usage_limit IS NULL OR usage_limit >= 1),
+    per_user_limit INTEGER DEFAULT NULL CHECK (per_user_limit IS NULL OR per_user_limit >= 1),
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    used_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS coupon_usages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    coupon_id INTEGER NOT NULL REFERENCES coupons(id) ON DELETE CASCADE,
+    checkout_ref TEXT NOT NULL UNIQUE,
+    user_id INTEGER DEFAULT NULL REFERENCES users(id) ON DELETE SET NULL,
+    customer_email TEXT NOT NULL,
+    discount_amount INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS book_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL CHECK (event_type IN ('impression', 'click')),
+    visitor_id TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'home',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
+
+// Safe migration for existing SQLite reviews schema (supports pending/approved/rejected + optional user_id + reviewer_name)
+const reviewsTableSql = db
+  .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'reviews'`)
+  .get() as { sql?: string } | undefined;
+
+if (
+  reviewsTableSql?.sql &&
+  (!reviewsTableSql.sql.includes("'pending'") || !reviewsTableSql.sql.includes('reviewer_name'))
+) {
+  db.exec(`
+    PRAGMA foreign_keys = OFF;
+    ALTER TABLE reviews RENAME TO reviews_legacy_bak;
+    CREATE TABLE reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      user_id INTEGER DEFAULT NULL REFERENCES users(id) ON DELETE SET NULL,
+      order_id INTEGER DEFAULT NULL REFERENCES orders(id) ON DELETE SET NULL,
+      reviewer_name TEXT NOT NULL DEFAULT '',
+      rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+      comment TEXT NOT NULL,
+      is_verified_buyer INTEGER NOT NULL DEFAULT 0 CHECK (is_verified_buyer IN (0, 1)),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO reviews (id, book_id, user_id, order_id, reviewer_name, rating, comment, is_verified_buyer, status, created_at, updated_at)
+    SELECT
+      r.id,
+      r.book_id,
+      r.user_id,
+      r.order_id,
+      COALESCE((SELECT u.name FROM users u WHERE u.id = r.user_id), 'Reader'),
+      r.rating,
+      r.comment,
+      CASE WHEN r.order_id IS NOT NULL THEN 1 ELSE 0 END,
+      CASE WHEN r.status = 'hidden' THEN 'rejected' ELSE 'approved' END,
+      r.created_at,
+      r.updated_at
+    FROM reviews_legacy_bak r;
+    DROP TABLE reviews_legacy_bak;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_book_user
+      ON reviews(book_id, user_id)
+      WHERE user_id IS NOT NULL;
+    PRAGMA foreign_keys = ON;
+  `);
+}
 
 // Safe additive migration for existing SQLite databases
 const bookCols = db.prepare('PRAGMA table_info(books)').all() as unknown as Array<{ name: string }>;
@@ -119,6 +209,100 @@ if (!bookColNames.has('meta_title')) {
 if (!bookColNames.has('meta_description')) {
   db.exec(`ALTER TABLE books ADD COLUMN meta_description TEXT NOT NULL DEFAULT ''`);
 }
+
+// Safe migration for existing SQLite orders schema (adds checkout_ref + allows shared gateway_payment_id across cart items)
+const ordersTableSql = db
+  .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'`)
+  .get() as { sql?: string } | undefined;
+
+if (
+  ordersTableSql?.sql &&
+  (!ordersTableSql.sql.includes('checkout_ref') ||
+    /gateway_payment_id\s+TEXT\s+DEFAULT\s+NULL\s+UNIQUE/i.test(ordersTableSql.sql))
+) {
+  const hasCheckoutRef = ordersTableSql.sql.includes('checkout_ref');
+  db.exec(`
+    PRAGMA foreign_keys = OFF;
+    ALTER TABLE orders RENAME TO orders_legacy_bak;
+    CREATE TABLE orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_ref TEXT NOT NULL UNIQUE,
+      checkout_ref TEXT DEFAULT NULL,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      customer_name TEXT NOT NULL,
+      customer_email TEXT NOT NULL,
+      customer_phone TEXT NOT NULL DEFAULT '',
+      amount INTEGER NOT NULL CHECK (amount >= 1),
+      currency TEXT NOT NULL DEFAULT 'INR',
+      gateway TEXT NOT NULL DEFAULT 'razorpay',
+      gateway_order_id TEXT DEFAULT NULL,
+      gateway_payment_id TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'cancelled')),
+      failure_reason TEXT DEFAULT NULL,
+      download_count INTEGER NOT NULL DEFAULT 0,
+      last_downloaded_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      paid_at TEXT DEFAULT NULL
+    );
+    INSERT INTO orders (
+      id, order_ref, checkout_ref, user_id, book_id, customer_name, customer_email, customer_phone,
+      amount, currency, gateway, gateway_order_id, gateway_payment_id, status, failure_reason,
+      download_count, last_downloaded_at, created_at, paid_at
+    )
+    SELECT
+      o.id,
+      o.order_ref,
+      ${hasCheckoutRef ? 'COALESCE(o.checkout_ref, o.order_ref)' : 'o.order_ref'},
+      o.user_id,
+      o.book_id,
+      o.customer_name,
+      o.customer_email,
+      o.customer_phone,
+      o.amount,
+      o.currency,
+      o.gateway,
+      o.gateway_order_id,
+      o.gateway_payment_id,
+      o.status,
+      o.failure_reason,
+      o.download_count,
+      o.last_downloaded_at,
+      o.created_at,
+      o.paid_at
+    FROM orders_legacy_bak o;
+    DROP TABLE orders_legacy_bak;
+    PRAGMA foreign_keys = ON;
+  `);
+}
+
+// Safe additive coupon tracking columns on orders (added before creating coupon index)
+const orderCols = db.prepare('PRAGMA table_info(orders)').all() as unknown as Array<{ name: string }>;
+const orderColNames = new Set(orderCols.map((c) => c.name));
+if (!orderColNames.has('original_amount')) {
+  db.exec(`ALTER TABLE orders ADD COLUMN original_amount INTEGER DEFAULT NULL`);
+}
+if (!orderColNames.has('discount_amount')) {
+  db.exec(`ALTER TABLE orders ADD COLUMN discount_amount INTEGER NOT NULL DEFAULT 0`);
+}
+if (!orderColNames.has('coupon_id')) {
+  db.exec(`ALTER TABLE orders ADD COLUMN coupon_id INTEGER DEFAULT NULL`);
+}
+if (!orderColNames.has('coupon_code')) {
+  db.exec(`ALTER TABLE orders ADD COLUMN coupon_code TEXT DEFAULT NULL`);
+}
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_orders_checkout_ref ON orders(checkout_ref);
+  CREATE INDEX IF NOT EXISTS idx_orders_gateway_payment_id ON orders(gateway_payment_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_coupon_id ON orders(coupon_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_status_dates ON orders(status, paid_at, created_at);
+  CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code);
+  CREATE INDEX IF NOT EXISTS idx_coupon_usages_coupon_user ON coupon_usages(coupon_id, user_id);
+  CREATE INDEX IF NOT EXISTS idx_coupon_usages_coupon_email ON coupon_usages(coupon_id, customer_email);
+  CREATE INDEX IF NOT EXISTS idx_book_events_created_type_book ON book_events(created_at, event_type, book_id);
+  CREATE INDEX IF NOT EXISTS idx_book_events_book_type_visitor ON book_events(book_id, event_type, visitor_id);
+`);
 
 export interface UserRow {
   id: number;
@@ -154,3 +338,22 @@ export interface BookRow {
   created_at: string;
   updated_at: string;
 }
+
+export interface CouponRow {
+  id: number;
+  code: string;
+  description: string;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: number;
+  min_purchase_amount: number;
+  max_discount_amount: number | null;
+  eligible_book_ids: string;
+  expires_at: string | null;
+  usage_limit: number | null;
+  per_user_limit: number | null;
+  is_active: number;
+  used_count: number;
+  created_at: string;
+  updated_at: string;
+}
+

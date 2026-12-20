@@ -3,10 +3,11 @@ import type { Book, SiteSettings } from '../types.ts';
 
 export type SeoRoute =
   | { name: 'home' }
+  | { name: 'love' }
   | { name: 'books' }
-  | { name: 'combo' }
+  | { name: 'cart' }
   | { name: 'faq' }
-  | { name: 'policy'; kind: 'terms' | 'privacy' | 'refund' }
+  | { name: 'policy'; kind: 'terms' | 'privacy' }
   | { name: 'book'; slug: string }
   | { name: 'checkout'; slug: string }
   | { name: 'library' }
@@ -55,7 +56,7 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
     const siteName = settings.brandName || 'WE10X';
     const defaultOgImage = toAbsoluteUrl(
       origin,
-      settings.seoDefaultOgImage || '/api/covers/cover_combo_5_books.svg'
+      settings.seoDefaultOgImage || '/api/covers/cover_excel_ai.svg'
     );
 
     let title = settings.seoHomeTitle;
@@ -67,7 +68,21 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
     let canonicalPath = '/';
     const jsonLd: Record<string, unknown>[] = [];
 
-    if (route.name === 'books') {
+    if (route.name === 'love') {
+      title = `Love & Relationships Guides — ${siteName}`;
+      description =
+        'Practical, respectful digital guides on building confidence, natural conversations, playful flirting, emotional trust, long-distance love, and first date confidence.';
+      keywords = 'how to talk to girls, art of flirting, understanding love, long-distance love, first date confidence';
+      canonicalPath = '/love';
+      ogImage = toAbsoluteUrl(origin, '/api/covers/cover_love_talk_art.jpg');
+      jsonLd.push({
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: title,
+        description,
+        url: `${origin}/love`,
+      });
+    } else if (route.name === 'books') {
       title = settings.seoBooksTitle;
       description = settings.seoBooksDescription;
       canonicalPath = '/books';
@@ -78,30 +93,6 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
         description,
         url: `${origin}/books`,
       });
-    } else if (route.name === 'combo') {
-      title = settings.seoComboTitle;
-      description = settings.seoComboDescription;
-      canonicalPath = '/combo';
-      ogType = 'product';
-      const combo = books.find((b) => Boolean(b.is_combo));
-      if (combo) {
-        if (combo.cover_path) ogImage = toAbsoluteUrl(origin, combo.cover_path);
-        jsonLd.push({
-          '@context': 'https://schema.org',
-          '@type': 'Product',
-          name: combo.title,
-          description: description || combo.description,
-          image: ogImage,
-          url: `${origin}/combo`,
-          offers: {
-            '@type': 'Offer',
-            price: String(combo.discounted_price),
-            priceCurrency: 'INR',
-            availability: 'https://schema.org/InStock',
-            url: `${origin}/combo`,
-          },
-        });
-      }
     } else if (route.name === 'faq') {
       title = settings.seoFaqTitle;
       description = settings.seoFaqDescription;
@@ -126,12 +117,9 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
       if (route.kind === 'terms') {
         title = settings.seoTermsTitle;
         description = settings.seoTermsDescription;
-      } else if (route.kind === 'privacy') {
+      } else {
         title = settings.seoPrivacyTitle;
         description = settings.seoPrivacyDescription;
-      } else {
-        title = settings.seoRefundTitle;
-        description = settings.seoRefundDescription;
       }
     } else if (route.name === 'book') {
       canonicalPath = `/book/${encodeURIComponent(route.slug)}`;
@@ -174,15 +162,21 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
         }
         jsonLd.push(bookSchema);
       }
+    } else if (route.name === 'cart') {
+      title = `Shopping Cart — ${siteName}`;
+      description = `Review your selected digital PDF books on ${siteName}.`;
+      canonicalPath = '/cart';
+      robots = 'noindex, nofollow';
+      keywords = '';
     } else if (route.name === 'checkout') {
       title = `Secure Checkout — ${siteName}`;
-      description = `Complete your verified digital book purchase on ${siteName}.`;
+      description = `Complete your digital book purchase on ${siteName}.`;
       canonicalPath = `/checkout/${encodeURIComponent(route.slug)}`;
       robots = 'noindex, nofollow';
       keywords = '';
     } else if (route.name === 'library') {
-      title = `My Library — ${siteName}`;
-      description = `Access and download your purchased PDF e-books on ${siteName}.`;
+      title = `My Purchases — ${siteName}`;
+      description = `Access and download your purchased PDF books on ${siteName}.`;
       canonicalPath = '/library';
       robots = 'noindex, nofollow';
       keywords = '';
@@ -193,7 +187,6 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
       robots = 'noindex, nofollow';
       keywords = '';
     } else {
-      // Home
       jsonLd.push(
         {
           '@context': 'https://schema.org',
@@ -211,24 +204,6 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
           description,
         }
       );
-      const combo = books.find((b) => Boolean(b.is_combo));
-      if (combo) {
-        jsonLd.push({
-          '@context': 'https://schema.org',
-          '@type': 'Product',
-          name: combo.title,
-          description: description || combo.description,
-          image: defaultOgImage,
-          brand: { '@type': 'Brand', name: siteName },
-          offers: {
-            '@type': 'Offer',
-            price: String(combo.discounted_price),
-            priceCurrency: 'INR',
-            availability: 'https://schema.org/InStock',
-            url: `${origin}/`,
-          },
-        });
-      }
     }
 
     const canonicalUrl = `${origin}${canonicalPath}`;
@@ -248,7 +223,6 @@ export function SeoHead({ route, settings, books }: SeoHeadProps) {
     upsertMeta('name', 'twitter:description', description);
     upsertMeta('name', 'twitter:image', ogImage);
 
-    // Replace client-managed JSON-LD scripts cleanly
     document.head.querySelectorAll('script[data-we10x-jsonld]').forEach((el) => el.remove());
     for (const schema of jsonLd) {
       const script = document.createElement('script');
