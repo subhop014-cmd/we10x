@@ -151,10 +151,22 @@ const reviewsTableSql = db
 
 if (
   reviewsTableSql?.sql &&
-  (!reviewsTableSql.sql.includes("'pending'") || !reviewsTableSql.sql.includes('reviewer_name'))
+  (!reviewsTableSql.sql.includes("'pending'") ||
+    !reviewsTableSql.sql.includes('reviewer_name') ||
+    reviewsTableSql.sql.includes('legacy_bak'))
 ) {
+  const revCols = db.prepare('PRAGMA table_info(reviews)').all() as unknown as Array<{ name: string }>;
+  const revColNames = new Set(revCols.map((c) => c.name));
+  const reviewerNameExpr = revColNames.has('reviewer_name')
+    ? `COALESCE(NULLIF(r.reviewer_name, ''), (SELECT u.name FROM users u WHERE u.id = r.user_id), 'Reader')`
+    : `COALESCE((SELECT u.name FROM users u WHERE u.id = r.user_id), 'Reader')`;
+  const verifiedExpr = revColNames.has('is_verified_buyer')
+    ? `COALESCE(r.is_verified_buyer, CASE WHEN r.order_id IS NOT NULL THEN 1 ELSE 0 END)`
+    : `CASE WHEN r.order_id IS NOT NULL THEN 1 ELSE 0 END`;
+
   db.exec(`
     PRAGMA foreign_keys = OFF;
+    PRAGMA legacy_alter_table = ON;
     ALTER TABLE reviews RENAME TO reviews_legacy_bak;
     CREATE TABLE reviews (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -175,11 +187,15 @@ if (
       r.book_id,
       r.user_id,
       r.order_id,
-      COALESCE((SELECT u.name FROM users u WHERE u.id = r.user_id), 'Reader'),
+      ${reviewerNameExpr},
       r.rating,
       r.comment,
-      CASE WHEN r.order_id IS NOT NULL THEN 1 ELSE 0 END,
-      CASE WHEN r.status = 'hidden' THEN 'rejected' ELSE 'approved' END,
+      ${verifiedExpr},
+      CASE
+        WHEN r.status = 'hidden' THEN 'rejected'
+        WHEN r.status IN ('pending', 'approved', 'rejected') THEN r.status
+        ELSE 'approved'
+      END,
       r.created_at,
       r.updated_at
     FROM reviews_legacy_bak r;
@@ -187,6 +203,7 @@ if (
     CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_book_user
       ON reviews(book_id, user_id)
       WHERE user_id IS NOT NULL;
+    PRAGMA legacy_alter_table = OFF;
     PRAGMA foreign_keys = ON;
   `);
 }
@@ -218,11 +235,13 @@ const ordersTableSql = db
 if (
   ordersTableSql?.sql &&
   (!ordersTableSql.sql.includes('checkout_ref') ||
+    ordersTableSql.sql.includes('legacy_bak') ||
     /gateway_payment_id\s+TEXT\s+DEFAULT\s+NULL\s+UNIQUE/i.test(ordersTableSql.sql))
 ) {
   const hasCheckoutRef = ordersTableSql.sql.includes('checkout_ref');
   db.exec(`
     PRAGMA foreign_keys = OFF;
+    PRAGMA legacy_alter_table = ON;
     ALTER TABLE orders RENAME TO orders_legacy_bak;
     CREATE TABLE orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -272,6 +291,7 @@ if (
       o.paid_at
     FROM orders_legacy_bak o;
     DROP TABLE orders_legacy_bak;
+    PRAGMA legacy_alter_table = OFF;
     PRAGMA foreign_keys = ON;
   `);
 }

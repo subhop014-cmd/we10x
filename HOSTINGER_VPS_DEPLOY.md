@@ -159,3 +159,37 @@ Add a daily safe SQLite backup using `crontab -e`:
 3. **Books → Edit**: Customize per-book Meta Title, Meta Description, cover (`1024 × 1536`, 2:3 vertical), and upload your final PDFs.
 4. **SMTP & Integrations → SMTP Mail Setup**: Click **Hostinger (Port 465 SSL)**, enter your Hostinger mailbox password, save, and click **Send Test Email**.
 5. **SMTP & Integrations → Google Site Kit**: Paste your Google Search Console verification code & GA4 Measurement ID, then submit `https://we10x.tech/sitemap.xml` inside Google Search Console.
+
+---
+
+## 8. Updating an Existing Hostinger VPS Deployment
+
+When uploading a new version of WE10X to an already-running Hostinger VPS, keep your `.env`, `/var/www/we10x/data/we10x.db`, and `/var/www/we10x/storage` untouched so no customers, orders, coupons, reviews, or uploaded PDFs are lost.
+
+```bash
+# 1. Back up the live database first
+sqlite3 /var/www/we10x/data/we10x.db ".backup '/var/www/we10x/backups/we10x-pre-update-$(date +%F-%H%M).db'"
+
+# 2. Pull or upload the new project code into /var/www/we10x/app
+#    (Exclude .env, node_modules, data/, and storage/)
+cd /var/www/we10x/app
+# If deploying via Git:
+git pull origin main
+
+# 3. Install any updated dependencies and build the fresh production bundle
+npm install
+npm run build
+
+# 4. Restart the app with PM2
+pm2 restart we10x-store
+pm2 logs we10x-store --lines 30
+
+# 5. Verify health and database connectivity
+curl http://127.0.0.1:3002/api/health
+```
+
+After restarting, open `/admin` to verify or customize the latest features:
+- **Love & Relationships collection** is automatically seeded at `/love` with its editorial cover artwork (`src/assets/images/` syncs into `/var/www/we10x/storage/covers` without overwriting existing files).
+- **Site Content → Home, Brand & Footer** contains the editable **Top Header Marquee Banner**.
+- **Site Content → Popup** contains the editable, mobile-friendly **Storefront Popup** with live preview.
+
